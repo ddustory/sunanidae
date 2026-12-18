@@ -68,6 +68,7 @@ function updateNav() {
   $('nextBtn').classList.toggle('finish', state.step === 2);
   $('helpBtn').hidden = state.step === 0;
   $('nextBtn').disabled = !canGoNext() || chatBusy;
+  updateSummaryCount();
 }
 
 function render() {
@@ -324,7 +325,11 @@ function renderCompare() {
 
 function updateSummaryCount() {
   const n = Array.from(state.summary.trim()).length;
-  $('summaryCount').textContent = n >= MIN_SUMMARY ? `${n}자` : `${n}자 (${MIN_SUMMARY}자 이상 써 주세요)`;
+  const tpl = (materials && materials.article && materials.article.summaryNeed) || '';
+  $('summaryCount').textContent = `${n}자`;
+  $('summaryNeed').textContent = tpl.replace('{min}', MIN_SUMMARY);
+  $('summaryNeed').hidden = n >= MIN_SUMMARY || !tpl;
+  $('nextBtn').title = state.step === 2 && n < MIN_SUMMARY ? tpl.replace('{min}', MIN_SUMMARY) : '';
 }
 
 // 신문 기사처럼 보이는 기사 상자를 만든다 (읽기 단계와 대화 단계에서 같은 기사를 보여 준다)
@@ -458,25 +463,16 @@ function closeIntro() {
   saveState();
 }
 
-async function openFarewell() {
-  const f = materials && materials.farewell;
+function openFarewell() {
+  const f = materials && materials.finish;
   if (!f) return;
-  let count = '';
-  try {
-    const res = await fetch(`/api/chat/history?studentNo=${encodeURIComponent(state.studentNo)}`);
-    if (res.ok) {
-      const h = await res.json();
-      const n = h.messages.filter((m) => m.role === 'student').length;
-      if (n > 0) count = ` (${n}번)`;
-    }
-  } catch (e) {
-    // 기록을 못 가져와도 마무리 창은 보여 준다
-  }
   $('farewellTitle').textContent = f.title;
   $('farewellDoneTitle').textContent = f.doneTitle;
   $('farewellNextTitle').textContent = f.nextTitle;
-  fillList($('farewellDone'), f.done.map((t) => t.replace('{count}', count)));
+  fillList($('farewellDone'), f.done);
   fillList($('farewellNext'), f.next);
+  $('farewellFooter').textContent = f.footer || '';
+  $('farewellFooter').hidden = !f.footer;
   fillBubbles($('farewellBubbles'), f.bubbles || []);
   $('farewellClose').textContent = f.button || '마치기';
   setFace($('farewellFace'), f.face);

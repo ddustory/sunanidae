@@ -44,11 +44,14 @@
       <h2>기사 읽기</h2>
       <div id="articleMount"></div>
       <div class="summary-box">
-        <label for="summaryInput" id="summaryLabel">기사를 읽고 내용을 한두 문장으로 요약해 써 보세요.</label>
+        <label for="summaryInput" id="summaryLabel">기사를 읽고 내용을 한두 문장으로 요약해 쓰시오.</label>
         <textarea id="summaryInput" rows="3" maxlength="500"></textarea>
-        <p id="summaryCount" class="counter">0자 (20자 이상 써 주세요)</p>
+        <div class="summary-foot">
+          <p id="summaryNeed" class="summary-need"></p>
+          <p id="summaryCount" class="counter">0자</p>
+        </div>
       </div>
-      <p class="note">다 읽고 요약을 썼으면 아래 [다 읽었어요] 버튼을 눌러 주세요.</p>
+      <p class="note">다 읽고 요약을 썼으면 아래 [다 읽었어요] 버튼을 누르시오.</p>
     </section>
 
     <section class="step" data-step="3" hidden>
@@ -118,12 +121,12 @@
   <div id="farewellOverlay" class="overlay" hidden>
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="farewellTitle">
       <div class="modal-text">
-        <span class="ai-tag">AI가 만든 답</span>
         <h2 id="farewellTitle"></h2>
         <p class="lead" id="farewellDoneTitle"></p>
         <ul id="farewellDone" class="modal-list"></ul>
         <p class="lead" id="farewellNextTitle"></p>
         <ul id="farewellNext" class="modal-list"></ul>
+        <p class="modal-footer-line" id="farewellFooter"></p>
         <div class="modal-foot">
           <span></span>
           <div class="modal-btns"><button id="farewellClose" type="button">마치기</button></div>

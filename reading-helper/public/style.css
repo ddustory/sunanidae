@@ -3,7 +3,12 @@
 body {
   font-size: 18px;
   line-height: 1.7;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
+
+h1, h2, h3, .lead, .stage-bubbles p, .summary-need { text-wrap: balance; }
+p, li, .bubble { text-wrap: pretty; }
 
 .top {
   background: var(--card);
@@ -115,7 +120,10 @@ input:disabled { background: var(--bg); }
 .summary-box { margin-top: 18px; padding: 16px 18px; border: 2px solid var(--main); border-radius: var(--radius); background: var(--card); }
 .summary-box label { display: block; margin: 0 0 8px; font-weight: 800; color: var(--main); }
 .summary-box textarea { width: 100%; }
-.summary-box .counter { margin-top: 6px; }
+.summary-box .counter { margin-top: 0; flex: none; }
+.summary-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 6px; }
+.summary-need { margin: 0; font-size: 0.9rem; font-weight: 700; color: var(--main); word-break: keep-all; }
+.summary-need[hidden] { display: none; }
 
 /* 생각 나누기: 기사 + 대화 */
 .chat-article { margin-bottom: 14px; }
@@ -253,6 +261,9 @@ footer small { font-size: 0.8rem; }
 .modal-btns button { padding: 10px 22px; }
 .modal-btns button[hidden] { display: none; }
 .modal .ai-tag { align-self: flex-start; margin: 0 0 8px; }
+.modal-footer-line { margin: 0 0 14px; font-weight: 700; color: var(--main); font-size: 1.05rem; }
+.modal-footer-line[hidden] { display: none; }
+#farewellOverlay .modal-stage img { width: 240px; }
 
 .modal-stage {
   flex: 1;
@@ -368,6 +379,7 @@ footer small { font-size: 0.8rem; }
   .modal-text .lead { font-size: 1.1rem; }
   .modal-list li { font-size: 1.05rem; padding: 10px 14px; }
   .modal-stage img { width: 210px; }
+  #farewellOverlay .modal-stage img { width: 290px; }
   .stage-bubbles p { font-size: 1.05rem; }
 }
 
@@ -379,6 +391,7 @@ footer small { font-size: 0.8rem; }
   .modal { flex-direction: column-reverse; }
   .modal-stage { flex: none; min-width: 0; flex-direction: row; padding: 14px; }
   .modal-stage img { width: 84px; }
+  #farewellOverlay .modal-stage img { width: 110px; }
   .stage-bubbles p { font-size: 0.85rem; text-align: left; }
   .modal-text { padding: 20px; }
 }
