@@ -6,6 +6,8 @@ const safety = require('./safety');
 const logs = require('./logs');
 const ai = require('./ai');
 const dialog = require('./dialog');
+const teacherData = require('./teacher-data');
+const crypto = require('crypto');
 const { FIRST_MESSAGE } = require('./prompts');
 
 const app = express();
@@ -13,9 +15,54 @@ const PORT = process.env.PORT || 3000;
 const AI_MODE = process.env.AI_MODE || 'mock';
 const MATERIALS_FILE = path.join(__dirname, 'data', 'materials.json');
 const HIDDEN_PRIVACY_TEXT = '(개인정보가 있어 가렸어요)';
+const MAX_REFLECTION = 1000;
 
 app.use(express.json());
+
+// 교사 전용 구역(/api/teacher/*, teacher.html·js·css): 학생이 열 수 없게 static 보다 먼저 검사한다
+function isTeacherPath(rawPath) {
+  let p = rawPath;
+  try {
+    p = decodeURIComponent(rawPath);
+  } catch (e) {
+    return true;
+  }
+  p = path.posix.normalize('/' + p.replace(/\\/g, '/')).toLowerCase();
+  return p.startsWith('/api/teacher') || /^\/teacher[^/]*$/.test(p);
+}
+
+function sameText(a, b) {
+  const ha = crypto.createHash('sha256').update(String(a)).digest();
+  const hb = crypto.createHash('sha256').update(String(b)).digest();
+  return crypto.timingSafeEqual(ha, hb);
+}
+
+function isLoopback(req) {
+  const ip = req.socket.remoteAddress || '';
+  return ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
+}
+
+// TEACHER_PASSWORD 가 .env 에 있으면 비밀번호(아이디는 teacher)로, 없으면 이 서버를 켠 컴퓨터에서만 열린다
+function teacherGuard(req, res, next) {
+  if (!isTeacherPath(req.path)) return next();
+  const password = process.env.TEACHER_PASSWORD;
+  if (password) {
+    const header = req.headers.authorization || '';
+    const [scheme, token] = header.split(' ');
+    if (scheme === 'Basic' && token) {
+      const decoded = Buffer.from(token, 'base64').toString('utf8');
+      const i = decoded.indexOf(':');
+      if (i >= 0 && sameText(decoded.slice(0, i), 'teacher') && sameText(decoded.slice(i + 1), password)) return next();
+    }
+    res.set('WWW-Authenticate', 'Basic realm="teacher", charset="UTF-8"');
+    return res.status(401).send('교사만 들어올 수 있어요.');
+  }
+  if (isLoopback(req)) return next();
+  return res.status(403).send('교사 화면은 선생님 컴퓨터에서만 열 수 있어요.');
+}
+app.use(teacherGuard);
 app.use(express.static(path.join(__dirname, 'public')));
+
 
 function loadMaterials() {
   return JSON.parse(fs.readFileSync(MATERIALS_FILE, 'utf8'));
@@ -60,7 +107,75 @@ app.get('/api/teacher/alerts', (req, res) => {
 });
 
 app.get('/api/teacher/students', (req, res) => {
-  res.json({ students: logs.studentList() });
+  try {
+    res.json(teacherData.buildList(loadMaterials()));
+  } catch (e) {
+    console.error('교사 목록 만들기 실패:', e.message);
+    res.status(500).json({ error: '학생 목록을 만들지 못했어요.' });
+  }
+});
+
+app.get('/api/teacher/students/:no', (req, res) => {
+  const no = parseStudentNo(req.params.no);
+  if (!no) return res.status(400).json({ error: '학생 번호가 올바르지 않아요.' });
+  const rec = logs.entries().find(([n]) => n === no);
+  if (!rec) return res.status(404).json({ error: '이 번호의 기록이 없어요.' });
+  try {
+    res.json(teacherData.buildDetail(no, rec[1], loadMaterials()));
+  } catch (e) {
+    console.error('교사 상세 만들기 실패:', e.message);
+    res.status(500).json({ error: '학생 기록을 분석하지 못했어요.' });
+  }
+});
+
+// 학생 화면이 단계를 마칠 때마다 알리는 주소: 마친 단계의 시각(서버 시계)과 점검표 점수를 번호별로 남긴다
+app.post('/api/progress', (req, res) => {
+  const body = req.body || {};
+  const studentNo = parseStudentNo(body.studentNo);
+  if (!studentNo) return res.status(400).json({ error: '학생 번호가 올바르지 않아요.' });
+  const completed = Number(body.completed);
+  if (!Number.isInteger(completed) || completed < 0 || completed > 4) {
+    return res.status(400).json({ error: '단계 번호가 올바르지 않아요.' });
+  }
+
+  let materials;
+  try {
+    materials = loadMaterials();
+  } catch (e) {
+    return res.status(500).json({ error: '수업 자료를 읽지 못했어요.' });
+  }
+
+  const rec = logs.touch(studentNo);
+  const now = new Date().toISOString();
+  if (!rec.progress) rec.progress = { steps: {}, pre: {}, post: {}, reflection: '' };
+  const p = rec.progress;
+  if (!p.steps[completed]) p.steps[completed] = now;
+
+  const ids = ((materials.checklist || {}).items || []).map((it) => it.id);
+  const clean = {};
+  if (body.answers && typeof body.answers === 'object') {
+    ids.forEach((id) => {
+      const v = body.answers[id];
+      if (Number.isInteger(v) && v >= 1 && v <= 4) clean[id] = v;
+    });
+  }
+  if (completed === 1 && Object.keys(clean).length) p.pre = clean;
+  if (completed === 4) {
+    if (Object.keys(clean).length) p.post = clean;
+    if (typeof body.reflection === 'string') {
+      const text = body.reflection.trim().slice(0, MAX_REFLECTION);
+      if (safety.looksPrivate(text)) {
+        p.reflection = HIDDEN_PRIVACY_TEXT;
+      } else {
+        p.reflection = text;
+        if (safety.hasAny(text, (materials.safety || {}).riskWords) && !rec.alerts.some((a) => a.text === text)) {
+          rec.alerts.push({ at: now, text, handled: false });
+        }
+      }
+    }
+  }
+  logs.save();
+  res.json({ ok: true });
 });
 
 const inFlight = new Set();

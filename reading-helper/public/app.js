@@ -18,6 +18,21 @@ function saveState() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 }
 
+// 교사 화면용 진행 기록: 마친 단계 번호와 점검표 점수를 서버에 알린다(학생 번호로만). 실패해도 수업은 그대로 진행한다
+function reportProgress(completed) {
+  const body = { studentNo: state.studentNo, completed };
+  if (completed === 1) body.answers = state.pre;
+  if (completed === 4) {
+    body.answers = state.post;
+    body.reflection = state.postReflection;
+  }
+  fetch('/api/progress', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  }).catch(() => {});
+}
+
 const $ = (id) => document.getElementById(id);
 
 function allAnswered(answers) {
@@ -191,6 +206,7 @@ async function sendChat(event) {
         showChatNotice('10번을 모두 썼어요. 잠시 뒤 다음으로 넘어가요.');
         setTimeout(() => {
           if (state.step === 3) {
+            reportProgress(3);
             state.step = 4;
             saveState();
             render();
@@ -326,6 +342,7 @@ function setup() {
   });
   $('nextBtn').addEventListener('click', () => {
     if (!canGoNext() || state.step >= LAST_STEP) return;
+    reportProgress(state.step);
     state.step += 1;
     saveState();
     render();

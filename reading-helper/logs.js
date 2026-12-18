@@ -48,20 +48,30 @@ function unhandledAlerts() {
 const ABUSE_ORANGE_AT = 2;
 const OFFTOPIC_YELLOW_AT = 3;
 
-// 교사 화면 학생 목록용: 빨강(위험 신호) > 주황(비속어 2번 이상) > 노랑(수업 외 말 연속 3번) > 표시 없음
-function studentList() {
-  const rank = { red: 0, orange: 1, yellow: 2, none: 3 };
-  return Object.entries(data.students)
-    .map(([studentNo, rec]) => {
-      const abuseCount = (rec.guards || []).filter((g) => g.guard === 'abuse').length;
-      const offtopicMax = (rec.dialog && rec.dialog.maxOfftopicStreak) || 0;
-      let flag = 'none';
-      if (rec.stopped) flag = 'red';
-      else if (abuseCount >= ABUSE_ORANGE_AT) flag = 'orange';
-      else if (offtopicMax >= OFFTOPIC_YELLOW_AT) flag = 'yellow';
-      return { studentNo: Number(studentNo), flag, abuseCount, offtopicMax, used: rec.count, stopped: !!rec.stopped };
-    })
-    .sort((a, b) => rank[a.flag] - rank[b.flag] || a.studentNo - b.studentNo);
+function flagOf(rec) {
+  const abuseCount = (rec.guards || []).filter((g) => g.guard === 'abuse').length;
+  const offtopicMax = (rec.dialog && rec.dialog.maxOfftopicStreak) || 0;
+  let flag = 'none';
+  if (rec.stopped) flag = 'red';
+  else if (abuseCount >= ABUSE_ORANGE_AT) flag = 'orange';
+  else if (offtopicMax >= OFFTOPIC_YELLOW_AT) flag = 'yellow';
+  return { flag, abuseCount, offtopicMax };
 }
 
-module.exports = { get, touch, save, unhandledAlerts, studentList };
+const FLAG_RANK = { red: 0, orange: 1, yellow: 2, none: 3 };
+
+// 교사 화면 학생 목록용: 빨강(위험 신호) > 주황(비속어 2번 이상) > 노랑(수업 외 말 연속 3번) > 표시 없음
+function studentList() {
+  return Object.entries(data.students)
+    .map(([studentNo, rec]) => ({ studentNo: Number(studentNo), ...flagOf(rec), used: rec.count, stopped: !!rec.stopped }))
+    .sort((a, b) => FLAG_RANK[a.flag] - FLAG_RANK[b.flag] || a.studentNo - b.studentNo);
+}
+
+// 읽기 전용: 교사 분석용으로 (번호, 기록) 쌍을 번호순으로 돌려준다
+function entries() {
+  return Object.entries(data.students)
+    .map(([no, rec]) => [Number(no), rec])
+    .sort((a, b) => a[0] - b[0]);
+}
+
+module.exports = { get, touch, save, unhandledAlerts, studentList, flagOf, entries, FLAG_RANK };

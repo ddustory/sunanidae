@@ -47,4 +47,4 @@ function countsTowardLimit(guard) {
   return !NOT_COUNTED.includes(guard);
 }
 
-module.exports = { MAX_LENGTH, MAX_TURNS, MESSAGES, checkMessage, countsTowardLimit };
+module.exports = { MAX_LENGTH, MAX_TURNS, MESSAGES, checkMessage, countsTowardLimit, hasAny, looksPrivate };
