@@ -198,7 +198,7 @@ function analyze(rec, materials) {
     key: a.key,
     name: a.name,
     score: all ? all[a.key].score : null,
-    summary: all ? all[a.key].summary : '분석할 문장이 없어요',
+    summary: all ? all[a.key].summary : '분석할 문장이 없습니다',
     evidence: all ? evidenceFor(a.key, infos) : []
   }));
 

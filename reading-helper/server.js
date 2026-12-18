@@ -55,10 +55,10 @@ function teacherGuard(req, res, next) {
       if (i >= 0 && sameText(decoded.slice(0, i), 'teacher') && sameText(decoded.slice(i + 1), password)) return next();
     }
     res.set('WWW-Authenticate', 'Basic realm="teacher", charset="UTF-8"');
-    return res.status(401).send('교사만 들어올 수 있어요.');
+    return res.status(401).send('교사만 접근할 수 있습니다.');
   }
   if (isLoopback(req)) return next();
-  return res.status(403).send('교사 화면은 선생님 컴퓨터에서만 열 수 있어요.');
+  return res.status(403).send('교사 화면은 서버를 실행한 컴퓨터에서만 열 수 있습니다.');
 }
 app.use(teacherGuard);
 app.use(express.static(path.join(__dirname, 'public')));
