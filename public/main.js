@@ -1,107 +1,84 @@
 const app = document.getElementById('app');
-const notice = document.getElementById('notice');
-app.innerHTML = buildVillageSvg();
 
-const svg = document.getElementById('village');
-const marker = document.getElementById('marker');
+// 인물 그림(실내 장면용)이 쓰는 그라데이션을 문서에 한 번 깔아 둔다.
+const defs = new DOMParser().parseFromString(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" style="position:absolute"><defs>${CHAR_DEFS}</defs></svg>`,
+  'image/svg+xml'
+);
+document.body.appendChild(document.importNode(defs.documentElement, true));
+
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const fade = document.getElementById('fade');
+let entering = false;
 
-// 길(path)을 일정 간격으로 잘라 좌표 목록으로 만든다.
-function samplePath(id) {
-  const path = document.getElementById(id);
-  const total = path.getTotalLength();
-  const pts = [];
-  for (let d = 0; d <= total; d += 4) {
-    const p = path.getPointAtLength(d);
-    pts.push([p.x, p.y]);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// 길을 따라 걸어가 문 앞에 서고, 화면이 잠깐 어두워졌다 밝아지며 실내 장면으로 바뀐다.
+async function enter(id, bubble) {
+  if (entering || document.body.getAttribute('data-phase') !== 'map') return;
+  entering = true;
+  document.body.classList.add('walking');
+  await Student.walkTo(id);
+  if (!reduceMotion.matches) {
+    fade.classList.add('on');
+    await wait(200);
   }
-  const end = path.getPointAtLength(total);
-  pts.push([end.x, end.y]);
-  return pts;
-}
-
-const routes = {};
-for (const p of PLACE_DATA) {
-  routes[p.id] = p.route ? samplePath(p.route) : [samplePath('route-office')[0]];
-}
-
-let here = 'plaza';
-let moving = false;
-
-function setMarker([x, y]) {
-  marker.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
-}
-setMarker(routes.plaza[0]);
-
-function pathLength(pts) {
-  let len = 0;
-  for (let i = 1; i < pts.length; i++) {
-    len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  Chat.open(id, bubble);
+  if (!reduceMotion.matches) {
+    fade.classList.remove('on');
+    await wait(200);
   }
-  return len;
+  document.body.classList.remove('walking');
+  entering = false;
 }
 
-function pointAt(pts, t) {
-  const idx = t * (pts.length - 1);
-  const i = Math.min(Math.floor(idx), pts.length - 2);
-  const f = idx - i;
-  return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f];
-}
+fetch('/api/intro')
+  .then((r) => r.json())
+  .then((data) => Intro.init(data));
 
-function moveTo(id, done) {
-  if (id === here) return done();
-  const route = [...routes[here]].reverse().concat(routes[id]);
-  const finish = () => {
-    here = id;
-    moving = false;
-    svg.removeAttribute('aria-busy');
-    setMarker(route[route.length - 1]);
-    done();
-  };
-  moving = true;
-  svg.setAttribute('aria-busy', 'true');
-  if (reduceMotion.matches) return finish();
+// 말풍선 위치(퍼센트)와 그림 파일은 data/map.json 에서 읽는다.
+fetch('/api/map')
+  .then((r) => r.json())
+  .then((map) => {
+    const box = document.createElement('div');
+    box.className = 'mapbox';
+    box.style.aspectRatio = String(map.aspect);
+    box.style.setProperty('--aspect', String(map.aspect));
 
-  const duration = Math.min(2000, Math.max(1000, pathLength(route) * 2));
-  const start = performance.now();
-  const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
-  const step = (now) => {
-    const t = Math.min(1, (now - start) / duration);
-    setMarker(pointAt(route, ease(t)));
-    if (t < 1) requestAnimationFrame(step);
-    else finish();
-  };
-  requestAnimationFrame(step);
-}
+    const img = document.createElement('img');
+    img.className = 'mapimg';
+    img.src = map.image;
+    img.alt = '가람군 마을 지도';
+    box.appendChild(img);
 
-function showNotice(text) {
-  notice.textContent = text;
-  notice.hidden = false;
-}
-
-function openChat(id) {
-  notice.hidden = true;
-  Chat.open(id, document.getElementById(`place-${id}`));
-}
-
-const handlers = {
-  plaza: () => moveTo('plaza', () => showNotice('마을 광장에 들어갑니다(다음 단계에서 연결)')),
-  office: () => moveTo('office', () => openChat('office')),
-  park: () => moveTo('park', () => openChat('park')),
-  hut: () => moveTo('hut', () => openChat('hut')),
-  board: () => showNotice('기사 보기(다음 단계에서 연결)'),
-};
-
-for (const [id, handler] of Object.entries(handlers)) {
-  const el = document.getElementById(`place-${id}`);
-  const activate = () => {
-    if (!moving) handler();
-  };
-  el.addEventListener('click', activate);
-  el.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      activate();
+    for (const p of map.places.filter((q) => q.enter && q.hit)) {
+      const hit = document.createElement('button');
+      hit.type = 'button';
+      hit.className = 'hit';
+      hit.tabIndex = -1;
+      hit.setAttribute('aria-hidden', 'true');
+      Object.assign(hit.style, { left: `${p.hit.x}%`, top: `${p.hit.y}%`, width: `${p.hit.w}%`, height: `${p.hit.h}%` });
+      hit.addEventListener('click', () => enter(p.id, document.getElementById(`place-${p.id}`)));
+      box.appendChild(hit);
     }
+
+    for (const p of map.places) {
+      const pin = document.createElement('div');
+      pin.className = p.enter ? 'pin' : 'pin tag';
+      pin.style.left = `${p.x}%`;
+      pin.style.top = `${p.y}%`;
+      const bubble = document.createElement(p.enter ? 'button' : 'span');
+      bubble.className = 'bubble';
+      bubble.textContent = p.name;
+      if (p.enter) {
+        bubble.type = 'button';
+        bubble.id = `place-${p.id}`;
+        bubble.addEventListener('click', () => enter(p.id, bubble));
+      }
+      pin.appendChild(bubble);
+      box.appendChild(pin);
+    }
+    Student.build(box, map, map.aspect);
+    app.replaceChildren(box);
+    Notes.refreshMarks();
   });
-}

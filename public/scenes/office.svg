@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <pattern id="wallpat" width="60" height="60" patternUnits="userSpaceOnUse">
+      <path d="M30,14 L40,30 L30,46 L20,30Z" fill="#CBE3F3"/>
+      <circle cx="0" cy="0" r="4" fill="#CBE3F3"/><circle cx="60" cy="0" r="4" fill="#CBE3F3"/><circle cx="0" cy="60" r="4" fill="#CBE3F3"/><circle cx="60" cy="60" r="4" fill="#CBE3F3"/>
+    </pattern>
+    <pattern id="planks" width="160" height="52" patternUnits="userSpaceOnUse">
+      <path d="M0,50 H160 M80,0 V50" stroke="#E6BC82" stroke-width="4" fill="none"/>
+    </pattern>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#BFE6F7"/><stop offset="1" stop-color="#E2F6EA"/></linearGradient>
+  </defs>
+  <rect width="1600" height="900" fill="#E3F1FA"/>
+  <rect width="1600" height="640" fill="url(#wallpat)"/>
+  <rect y="640" width="1600" height="260" fill="#F3D3A1"/>
+  <rect y="640" width="1600" height="260" fill="url(#planks)"/>
+  <rect y="630" width="1600" height="14" fill="#E6BC82"/>
+  <g>
+    <rect x="1000" y="170" width="420" height="300" rx="14" fill="#C89B7A"/>
+    <rect x="1016" y="186" width="388" height="268" rx="8" fill="url(#sky)"/>
+    <path d="M1016,400 Q1110,330 1210,390 T1404,360 V454 H1016Z" fill="#8FD3A8"/>
+    <path d="M1016,430 Q1120,390 1220,424 T1404,410 V454 H1016Z" fill="#5FAF7E"/>
+    <ellipse cx="1130" cy="270" rx="64" ry="24" fill="#FFFDF7"/>
+    <ellipse cx="1300" cy="244" rx="48" ry="18" fill="#FFFDF7"/>
+    <rect x="1208" y="186" width="8" height="268" fill="#C89B7A"/>
+    <rect x="1016" y="316" width="388" height="8" fill="#C89B7A"/>
+  </g>
+  <rect x="560" y="140" width="300" height="190" rx="8" fill="#FFFDF7" stroke="#C89B7A" stroke-width="8"/>
+  <path d="M590,200 H830 M590,236 H800 M590,272 H820" stroke="#FFB38A" stroke-width="8" stroke-linecap="round"/>
+  <g>
+    <rect x="900" y="560" width="620" height="40" rx="8" fill="#E8B27A"/>
+    <rect x="900" y="600" width="26" height="150" fill="#D99B66"/>
+    <rect x="1494" y="600" width="26" height="150" fill="#D99B66"/>
+    <rect x="1010" y="500" width="150" height="60" rx="6" fill="#FFFDF7"/>
+    <rect x="1250" y="470" width="110" height="90" rx="8" fill="#F49AA8"/>
+    <rect x="1262" y="482" width="86" height="56" rx="4" fill="#FFF8EC"/>
+  </g>
+  <g>
+    <rect x="60" y="360" width="170" height="290" rx="8" fill="#E8B27A"/>
+    <rect x="76" y="380" width="138" height="56" fill="#FFE08A"/><rect x="76" y="454" width="138" height="56" fill="#C9B6F0"/><rect x="76" y="528" width="138" height="56" fill="#FFE08A"/>
+  </g>
+  <ellipse cx="800" cy="860" rx="640" ry="40" fill="#E6BC82" opacity=".5"/>
+</svg>
