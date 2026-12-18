@@ -10,7 +10,29 @@
   <header class="top-bar">
     <h1>가람군 이야기 마을</h1>
   </header>
-  <main id="app"></main>
+  <div class="stage">
+    <main id="app"></main>
+    <aside id="chat" aria-label="인물 대화창" hidden>
+      <header class="chat-head">
+        <div>
+          <h2 id="chat-name"></h2>
+          <p id="chat-role"></p>
+        </div>
+        <button type="button" id="chat-close">닫기</button>
+      </header>
+      <p id="chat-ai"></p>
+      <p id="chat-remaining" role="status"></p>
+      <div id="chat-log" role="log" aria-live="polite"></div>
+      <form id="chat-form">
+        <textarea id="chat-input" rows="2" maxlength="500" placeholder="질문을 써 보세요" aria-label="질문"></textarea>
+        <button type="submit" id="chat-send">보내기</button>
+      </form>
+    </aside>
+  </div>
+  <div id="notice" role="status" aria-live="polite" hidden></div>
+  <script src="characters.js"></script>
+  <script src="scene.js"></script>
+  <script src="chat.js"></script>
   <script src="main.js"></script>
 </body>
 </html>
