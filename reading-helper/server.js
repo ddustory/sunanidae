@@ -1,4 +1,4 @@
-require('dotenv').config();
+﻿require('dotenv').config();
 const express = require('express');
 const path = require('path');
 const fs = require('fs');
@@ -16,6 +16,7 @@ const AI_MODE = process.env.AI_MODE || 'mock';
 const MATERIALS_FILE = path.join(__dirname, 'data', 'materials.json');
 const HIDDEN_PRIVACY_TEXT = '(개인정보가 있어 가렸어요)';
 const MAX_REFLECTION = 1000;
+const MAX_SUMMARY = 500;
 
 app.use(express.json());
 
@@ -70,7 +71,7 @@ function loadMaterials() {
 
 function parseStudentNo(value) {
   const n = Number(value);
-  return Number.isInteger(n) && n >= 1 && n <= 99 ? n : null;
+  return Number.isInteger(n) && n >= 1000 && n <= 9999 ? n : null;
 }
 
 app.get('/api/health', (req, res) => {
@@ -90,11 +91,16 @@ app.get('/api/materials', (req, res) => {
 
 app.get('/api/chat/history', (req, res) => {
   const studentNo = parseStudentNo(req.query.studentNo);
-  if (!studentNo) return res.status(400).json({ error: '학생 번호가 올바르지 않아요.' });
+  if (!studentNo) return res.status(400).json({ error: '번호가 올바르지 않아요.' });
   const rec = logs.get(studentNo);
   res.json({
     firstMessage: FIRST_MESSAGE,
-    messages: rec.messages.map((m) => ({ role: m.role, text: m.text, guard: m.guard })),
+    messages: rec.messages.map((m) => ({
+      role: m.role,
+      text: m.text,
+      guard: m.guard,
+      face: m.role === 'ai' ? m.face || dialog.faceOfClass(m.cls) : undefined
+    })),
     remaining: Math.max(safety.MAX_TURNS - rec.count, 0),
     max: safety.MAX_TURNS,
     stopped: rec.stopped
@@ -132,7 +138,7 @@ app.get('/api/teacher/students/:no', (req, res) => {
 app.post('/api/progress', (req, res) => {
   const body = req.body || {};
   const studentNo = parseStudentNo(body.studentNo);
-  if (!studentNo) return res.status(400).json({ error: '학생 번호가 올바르지 않아요.' });
+  if (!studentNo) return res.status(400).json({ error: '번호가 올바르지 않아요.' });
   const completed = Number(body.completed);
   if (!Number.isInteger(completed) || completed < 0 || completed > 4) {
     return res.status(400).json({ error: '단계 번호가 올바르지 않아요.' });
@@ -147,9 +153,22 @@ app.post('/api/progress', (req, res) => {
 
   const rec = logs.touch(studentNo);
   const now = new Date().toISOString();
-  if (!rec.progress) rec.progress = { steps: {}, pre: {}, post: {}, reflection: '' };
+  if (!rec.progress) rec.progress = { steps: {}, pre: {}, post: {}, reflection: '', summary: '' };
   const p = rec.progress;
   if (!p.steps[completed]) p.steps[completed] = now;
+
+  // 기사 읽기를 마칠 때 학생이 쓴 한두 문장 요약
+  if (completed === 2 && typeof body.summary === 'string') {
+    const text = body.summary.trim().slice(0, MAX_SUMMARY);
+    if (safety.looksPrivate(text)) {
+      p.summary = HIDDEN_PRIVACY_TEXT;
+    } else {
+      p.summary = text;
+      if (safety.hasAny(text, (materials.safety || {}).riskWords) && !rec.alerts.some((a) => a.text === text)) {
+        rec.alerts.push({ at: now, text, handled: false });
+      }
+    }
+  }
 
   const ids = ((materials.checklist || {}).items || []).map((it) => it.id);
   const clean = {};
@@ -182,7 +201,7 @@ const inFlight = new Set();
 
 app.post('/api/chat', async (req, res) => {
   const studentNo = parseStudentNo(req.body && req.body.studentNo);
-  if (!studentNo) return res.status(400).json({ error: '학생 번호가 올바르지 않아요.' });
+  if (!studentNo) return res.status(400).json({ error: '번호가 올바르지 않아요.' });
   const message = req.body && typeof req.body.message === 'string' ? req.body.message.trim() : '';
 
   if (inFlight.has(studentNo)) {
@@ -232,15 +251,16 @@ app.post('/api/chat', async (req, res) => {
     });
   }
 
-  const send = (reply, cls, counted, gated) => {
+  const send = (reply, cls, counted, gated, face) => {
     rec.messages.push({ role: 'student', text: message, at: now, ...(gated ? { blocked: cls } : {}) });
-    rec.messages.push({ role: 'ai', text: reply, cls, at: new Date().toISOString(), ...(gated ? { gate: true } : {}) });
+    rec.messages.push({ role: 'ai', text: reply, cls, face, at: new Date().toISOString(), ...(gated ? { gate: true } : {}) });
     if (counted) rec.count += 1;
     logs.save();
     res.json({
       blocked: false,
       reply,
       cls,
+      face,
       remaining: Math.max(safety.MAX_TURNS - rec.count, 0),
       stopped: false
     });
@@ -248,13 +268,13 @@ app.post('/api/chat', async (req, res) => {
 
   // mock 모드: 규칙 기반 대화 엔진(dialog.js)이 학생 말을 보고 답한다
   if (AI_MODE !== 'real') {
-    const out = dialog.handle(rec, message, materials, now);
-    return send(out.reply, out.cls, out.counted, false);
+    const out = dialog.handle(rec, message, materials, now, { last: rec.count + 1 >= safety.MAX_TURNS });
+    return send(out.reply, out.cls, out.counted, false, out.face);
   }
 
   // real 모드: 수업 외 말과 "모르겠어"만 있는 말은 AI에게 보내지 않는다
   const gated = dialog.gate(rec, message, materials, now);
-  if (gated) return send(gated.reply, gated.cls, false, true);
+  if (gated) return send(gated.reply, gated.cls, true, true, dialog.faceOfClass(gated.cls));
 
   const history = rec.messages
     .filter((m) => (m.role === 'student' && !m.blocked) || (m.role === 'ai' && !m.gate))
@@ -269,7 +289,7 @@ app.post('/api/chat', async (req, res) => {
       aiTurns: rec.aiTurns
     });
     rec.aiTurns += 1;
-    send(reply, 'ai', true, false);
+    send(reply, 'ai', true, false, 'basic');
   } catch (e) {
     console.error('AI 호출 실패:', e.message);
     res.status(502).json({ error: 'AI가 지금 대답하지 못해요. 잠시 뒤에 다시 보내 줘.' });

@@ -1,39 +1,36 @@
+/* 색과 글꼴은 theme.css 변수에서 가져온다. 옛 이름은 theme.css 색에 연결해 둔다. */
 :root {
-  --sky: #e8f4fd;
-  --sky-strong: #4aa3df;
-  --sky-dark: #1f6fa8;
-  --ink: #1d2b36;
-  --line: #c7e0f2;
-  --muted: #5a7184;
-  --red: #c62828;
-  --orange: #ef8a00;
-  --yellow: #d4a900;
+  --sky: var(--bg);
+  --sky-strong: var(--main);
+  --sky-dark: var(--main);
+  --ink: var(--text);
+  --line: var(--border);
+  --muted: var(--text-sub);
+  --red: var(--alert-red);
+  --orange: var(--alert-orange);
+  --yellow: var(--alert-yellow);
 }
-
-* { box-sizing: border-box; }
 
 body {
-  margin: 0;
-  font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
   font-size: 16px;
   line-height: 1.6;
-  color: var(--ink);
-  background: var(--sky);
 }
 
-h2 { font-size: 1.1rem; margin: 0 0 8px; color: var(--sky-dark); }
-h3 { font-size: 1rem; margin: 0 0 6px; }
+h2 { font-size: 1.1rem; margin: 0 0 8px; color: var(--main); font-weight: 800; }
+h3 { font-size: 1rem; margin: 0 0 6px; font-weight: 800; }
 button {
   font: inherit;
   cursor: pointer;
-  border: 2px solid var(--sky-strong);
-  background: var(--sky-strong);
+  border: 2px solid var(--main);
+  background: var(--main);
   color: #fff;
-  border-radius: 10px;
+  border-radius: var(--radius);
   padding: 4px 14px;
 }
-button.ghost { background: #fff; color: var(--sky-dark); }
-button:focus-visible, .t-row:focus-visible { outline: 3px solid #1d2b36; outline-offset: 2px; }
+button:hover { background: var(--main-hover); border-color: var(--main-hover); }
+button.ghost { background: var(--card); color: var(--main); }
+button.ghost:hover { background: var(--ai-bubble); }
+button:focus-visible, .t-row:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 
 .t-top {
   background: #fff;
@@ -54,9 +51,10 @@ button:focus-visible, .t-row:focus-visible { outline: 3px solid #1d2b36; outline
 .t-alert { background: #fdecea; border: 2px solid var(--red); border-radius: 12px; padding: 8px 14px; margin: 0 0 6px; }
 
 .t-roster, .t-class, .t-side, .t-detail > section, .t-empty {
-  background: #fff;
+  background: var(--card);
   border: 2px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
   padding: 12px 16px;
 }
 .t-roster { margin: 12px 20px 0; }
@@ -69,7 +67,7 @@ code { background: var(--sky); padding: 1px 6px; border-radius: 6px; }
 .t-bar-row { display: grid; grid-template-columns: minmax(80px, 130px) 1fr 36px; gap: 8px; align-items: center; font-size: 0.92rem; }
 .t-bar { height: 12px; background: var(--sky); border-radius: 6px; overflow: hidden; }
 .t-bar > span { display: block; height: 100%; background: var(--sky-strong); }
-.t-need { color: #8a4b00; font-weight: bold; }
+.t-need { color: var(--main); font-weight: 800; }
 
 .t-layout { display: grid; grid-template-columns: minmax(300px, 380px) 1fr; gap: 16px; padding: 12px 20px 40px; align-items: start; }
 @media (max-width: 900px) { .t-layout { grid-template-columns: 1fr; } }
@@ -92,7 +90,7 @@ code { background: var(--sky); padding: 1px 6px; border-radius: 6px; }
   background: #fff;
   cursor: pointer;
 }
-.t-row:hover { background: #f4faff; }
+.t-row:hover { background: var(--bg); }
 .t-row.selected { box-shadow: 0 0 0 3px var(--sky-strong); }
 .t-row.red { border-color: var(--red); background: #fdecea; }
 .t-row.orange { border-color: var(--orange); background: #fff3e0; }
@@ -120,7 +118,7 @@ code { background: var(--sky); padding: 1px 6px; border-radius: 6px; }
 .t-radar .axis-label.active { font-weight: bold; fill: var(--sky-dark); text-decoration: underline; }
 .t-legend { font-size: 0.88rem; color: var(--muted); }
 .t-evidence ul { margin: 4px 0 0; padding-left: 20px; }
-mark { background: #ffe66d; color: inherit; border-radius: 3px; padding: 0 2px; }
+mark { background: rgba(255, 126, 182, 0.35); color: inherit; border-radius: 3px; padding: 0 2px; }
 .t-tag { font-size: 0.8rem; color: var(--muted); }
 
 .t-wheel-wrap { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
@@ -132,8 +130,8 @@ table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
 th, td { border: 1px solid var(--line); padding: 4px 8px; text-align: left; }
 th { background: var(--sky); }
 td.num { text-align: center; }
-.up { color: #1b7a3a; font-weight: bold; }
-.down { color: var(--red); font-weight: bold; }
+.up { color: var(--main); font-weight: 800; }
+.down { color: var(--text-sub); font-weight: 800; }
 
 .t-reflection { background: var(--sky); border-radius: 10px; padding: 8px 12px; margin-top: 8px; white-space: pre-wrap; }
 
@@ -144,8 +142,8 @@ td.num { text-align: center; }
 .t-chat details { border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; }
 .t-chat summary { cursor: pointer; font-weight: bold; }
 .t-msg { margin: 8px 0; padding: 6px 10px; border-radius: 10px; max-width: 90%; white-space: pre-wrap; }
-.t-msg.student { background: #dff0fb; }
-.t-msg.ai { background: #f3f3f3; }
-.t-msg.guard { background: #fff3cd; }
+.t-msg.student { background: var(--ai-bubble); }
+.t-msg.ai { background: var(--bg); }
+.t-msg.guard { background: rgba(255, 126, 182, 0.18); }
 .t-msg .t-tag { display: block; }
 .t-msg.excluded { opacity: 0.6; }

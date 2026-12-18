@@ -4,11 +4,16 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>관점 균형 읽기 도우미</title>
+  <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="top">
-    <h1 id="issueTitle">관점 균형 읽기 도우미</h1>
+    <div class="top-row">
+      <img src="img/chatbot-basic.svg" alt="">
+      <h1 id="issueTitle">관점 균형 읽기 도우미</h1>
+      <button id="helpBtn" type="button" class="secondary help-btn" hidden>수업 안내</button>
+    </div>
     <div class="progress" aria-label="진행 상황">
       <div class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
       <ol id="progressSteps" class="progress-steps"></ol>
@@ -20,10 +25,13 @@
 
     <section class="step" data-step="0">
       <h2>시작</h2>
-      <p>내 번호를 적어 주세요. 이름은 적지 않아요.</p>
-      <label for="studentNo">내 번호</label>
-      <input id="studentNo" type="number" min="1" max="99" inputmode="numeric" placeholder="예: 7">
-      <p class="note">대화 내용은 수업 기록으로 선생님이 봐요.</p>
+      <div class="hello">
+        <img src="img/chatbot-basic.svg" alt="">
+        <p class="bubble-line">안녕! 선생님이 나눠 준 번호를 알려 줄래?</p>
+      </div>
+      <label for="studentNo">내 번호 (4자리)</label>
+      <input id="studentNo" type="text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="예: 0000">
+      <p class="note">이름이나 학번은 적지 않아요. 선생님이 준 4자리 번호만 적어요. 대화 내용은 수업 기록으로 선생님이 봐요.</p>
     </section>
 
     <section class="step" data-step="1" hidden>
@@ -34,25 +42,34 @@
 
     <section class="step" data-step="2" hidden>
       <h2>기사 읽기</h2>
-      <article class="news">
-        <h3 id="articleTitle"></h3>
-        <p id="articleSubtitle" class="subtitle"></p>
-        <div id="articleBody"></div>
-      </article>
-      <p class="note">다 읽었으면 아래 [다 읽었어요] 버튼을 눌러 주세요.</p>
+      <div id="articleMount"></div>
+      <div class="summary-box">
+        <label for="summaryInput" id="summaryLabel">기사를 읽고 내용을 한두 문장으로 요약해 써 보세요.</label>
+        <textarea id="summaryInput" rows="3" maxlength="500"></textarea>
+        <p id="summaryCount" class="counter">0자 (20자 이상 써 주세요)</p>
+      </div>
+      <p class="note">다 읽고 요약을 썼으면 아래 [다 읽었어요] 버튼을 눌러 주세요.</p>
     </section>
 
     <section class="step" data-step="3" hidden>
       <h2>생각 나누기</h2>
-      <p id="chatMeta" class="chat-meta"></p>
-      <div id="chatLog" class="chat-log"></div>
-      <div id="chatNotice" class="warn-box" hidden></div>
-      <form id="chatForm" class="chat-form">
-        <input id="chatInput" type="text" autocomplete="off" placeholder="내 생각을 말해 줘 (300자 안으로)" disabled>
-        <button id="chatSend" type="submit" disabled>보내기</button>
-      </form>
-      <p id="chatHint" class="hint-text" hidden>상대를 존중하는 말로 바꿔 써 주세요</p>
-      <p id="chatCount" class="counter">0/300</p>
+      <div class="chat-layout">
+        <div id="chatArticleBox" class="chat-article">
+          <button id="chatArticleToggle" type="button" class="secondary article-toggle">기사 다시 보기</button>
+          <div id="chatArticleMount"></div>
+        </div>
+        <div class="chat-main">
+          <p id="chatMeta" class="chat-meta"></p>
+          <div id="chatLog" class="chat-log"></div>
+          <div id="chatNotice" class="warn-box" hidden></div>
+          <form id="chatForm" class="chat-form">
+            <input id="chatInput" type="text" autocomplete="off" placeholder="내 생각을 말해 줘 (300자 안으로)" disabled>
+            <button id="chatSend" type="submit" disabled>보내기</button>
+          </form>
+          <p id="chatHint" class="hint-text" hidden>상대를 존중하는 말로 바꿔 써 주세요</p>
+          <p id="chatCount" class="counter">0/300</p>
+        </div>
+      </div>
     </section>
 
     <section class="step" data-step="4" hidden>
@@ -67,11 +84,6 @@
       </div>
     </section>
 
-    <section id="persona-step" class="step" data-step="5" hidden>
-      <h2>세 사람 만나기</h2>
-      <p class="note">준비 중</p>
-    </section>
-
     <div class="nav">
       <button id="prevBtn" type="button" class="secondary">이전</button>
       <button id="nextBtn" type="button">다음</button>
@@ -81,6 +93,48 @@
   <footer>
     <small id="issueNotice"></small>
   </footer>
+
+  <div id="introOverlay" class="overlay" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="introTitle">
+      <div class="modal-text">
+        <h2 id="introTitle"></h2>
+        <p id="introLead" class="lead"></p>
+        <ul id="introList" class="modal-list"></ul>
+        <div class="modal-foot">
+          <div id="introDots" class="dots"></div>
+          <div class="modal-btns">
+            <button id="introPrev" type="button" class="secondary">이전</button>
+            <button id="introNext" type="button">다음</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-stage">
+        <img id="introFace" src="img/chatbot-basic.svg" alt="물음이(AI 챗봇)">
+        <div id="introBubbles" class="stage-bubbles"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="farewellOverlay" class="overlay" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="farewellTitle">
+      <div class="modal-text">
+        <span class="ai-tag">AI가 만든 답</span>
+        <h2 id="farewellTitle"></h2>
+        <p class="lead" id="farewellDoneTitle"></p>
+        <ul id="farewellDone" class="modal-list"></ul>
+        <p class="lead" id="farewellNextTitle"></p>
+        <ul id="farewellNext" class="modal-list"></ul>
+        <div class="modal-foot">
+          <span></span>
+          <div class="modal-btns"><button id="farewellClose" type="button">마치기</button></div>
+        </div>
+      </div>
+      <div class="modal-stage">
+        <img id="farewellFace" src="img/chatbot-hint.svg" alt="물음이(AI 챗봇)">
+        <div id="farewellBubbles" class="stage-bubbles"></div>
+      </div>
+    </div>
+  </div>
 
   <script src="app.js"></script>
 </body>

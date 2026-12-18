@@ -163,8 +163,8 @@ function summarize(rec, materials, analysis) {
     .filter(([, count]) => count > 0)
     .map(([id, count]) => ({
       id,
-      label: id === 'OPEN' ? '첫 질문' : id === 'TAIL' ? '이어 묻기' : id,
-      question: id === 'OPEN' ? null : (questions[id] && questions[id].text) || null,
+      label: (questions[id] && questions[id].label) || id,
+      question: (questions[id] && questions[id].text) || null,
       count
     }));
   const help = {
@@ -186,7 +186,8 @@ function summarize(rec, materials, analysis) {
       diff: analysis.change[a.key]
     })),
     checklist,
-    reflection: progress.reflection || ''
+    reflection: progress.reflection || '',
+    articleSummary: progress.summary || ''
   };
 
   return {

@@ -1,9 +1,15 @@
-// 규칙 기반 대화 엔진. 학생 말을 분류하고, 학생별 대화 상태를 보고 다음 질문을 고른다.
+// 규칙 기반 대화 엔진 (물음이). 학생 말을 분류하고, 학생별 대화 상태를 보고 다음 질문을 고른다.
 // 문장과 단어는 모두 data/materials.json 의 dialog 에 있다. (이 파일은 규칙만 가진다)
-// 개인정보·비속어·위험 신호·10회 제한은 safety.js 와 server.js 가 이 엔진보다 먼저 처리한다.
+//
+// 물음이의 태도: 가치중립. 어느 쪽이 맞는지 말하지 않고, 학생을 어느 방향으로 끌고 가지 않는다.
+// 질문 순서: ① 처음에 어떻게 읽었는지 → ② 생각의 근거가 된 기사 부분 → ③ 숫자·사람의 말·표현을 다시 살펴보기
+// 힌트는 답을 알려 주지 않고, "어디를 다시 보면 좋을지"만 작게 가리킨다.
+// 개인정보·비속어·위험 신호·횟수 제한은 safety.js 와 server.js 가 이 엔진보다 먼저 처리한다.
 
-// 10번 횟수에 포함하지 않는 분류
-const NOT_COUNTED = ['offtopic', 'mood', 'unsure'];
+// 모든 말이 횟수에 들어간다 (모르겠어·딴소리도 한 번으로 센다)
+const NOT_COUNTED = [];
+
+const CURIOUS_QUESTIONS = ['EVID', 'SRC', 'OPP', 'CH'];
 
 function strip(text) {
   return String(text).toLowerCase().replace(/\s+/g, '');
@@ -26,6 +32,10 @@ function countsTowardLimit(cls) {
   return !NOT_COUNTED.includes(cls);
 }
 
+function join(...parts) {
+  return parts.filter(Boolean).join(' ');
+}
+
 // ---------- 학생별 대화 상태 (logs.json 의 학생 기록 안 dialog) ----------
 
 function ensure(rec) {
@@ -37,11 +47,20 @@ function ensure(rec) {
   if (!d.hints || typeof d.hints !== 'object') d.hints = {};
   const nums = ['hintsUsed', 'offtopicStreak', 'maxOfftopicStreak', 'genericIdx', 'follow', 'concretizeIdx'];
   nums.forEach((k) => { if (typeof d[k] !== 'number') d[k] = 0; });
-  const flags = ['evidence', 'usedAssertion', 'otherView', 'changeAsked', 'closing', 'tailActive', 'tailHinted', 'assertProbed', 'mirrorFirstLastDone'];
+  const flags = ['evidence', 'usedAssertion', 'otherView', 'changeAsked', 'closed'];
   flags.forEach((k) => { if (typeof d[k] !== 'boolean') d[k] = false; });
-  if (d.currentQ === undefined) d.currentQ = null;
-  if (d.lastAck === undefined) d.lastAck = null;
+  if (!d.currentQ) d.currentQ = 'OPEN';
+  if (d.lastNum === undefined) d.lastNum = null;
+  if (d.qText === undefined) d.qText = null;
   return d;
+}
+
+// 예전 기록(질문 번호가 다른 대화)도 이어서 쓸 수 있게 맞춘다
+function sync(d, dlg) {
+  if (d.currentQ !== 'CH' && !dlg.questions[d.currentQ]) d.currentQ = 'OPEN';
+  d.asked = d.asked.filter((id) => dlg.questions[id]);
+  if (!d.asked.includes('OPEN')) d.asked.unshift('OPEN');
+  if (!d.qText) d.qText = questionText(d, dlg, d.currentQ);
 }
 
 function recordTurn(d, cls, now) {
@@ -69,7 +88,7 @@ function isFillerOnly(text, words) {
   return t.length > 0 && (words || []).some((w) => strip(w) === t);
 }
 
-// 지금 질문에 답할 때 나올 만한 단어. 질문 전(OPEN)에는 없고, 생각 변화 질문('CH')은 아무 답이나 통과한다.
+// 지금 질문에 답할 때 나올 만한 단어. 첫 질문과 생각 변화 질문('CH')은 아무 답이나 통과한다.
 function answerSpec(d, dlg) {
   if (d && d.currentQ === 'CH') return { any: true, words: [] };
   const q = d && dlg.questions[d.currentQ];
@@ -77,13 +96,7 @@ function answerSpec(d, dlg) {
   return { any: !!q.answerAny, words: q.answerWords || [] };
 }
 
-// 위에서부터 먼저 맞는 것: offtopic > mood > askAI > factQ > unsure > change > opinion
-// offtopic 판단 순서
-//  ① offTopicWords·foodWords 가 있으면 offtopic
-//  ② topicWords 나 지금 질문의 answerWords 가 있으면 offtopic 아님
-//  ③ 그 밖에 minOpinionLength 글자 이상이면 offtopic 아님(opinion)
-//  ④ 그보다 짧으면 unsure (힌트를 준다)
-// 기분·모르겠다·질문처럼 뜻이 분명한 말은 각자의 분류로 간다.
+// 위에서부터 먼저 맞는 것: offtopic > mood > askAI > unsure(말) > factQ > unsure > change > opinion
 function classify(text, m, d) {
   const dlg = m.dialog;
   if (hasAny(text, dlg.offTopicWords) || hasAny(text, dlg.foodWords)) return 'offtopic';
@@ -191,12 +204,10 @@ function findSentence(question, m) {
   return bestScore >= f.minScore ? best : null;
 }
 
-// ---------- 2. 학생 말에서 상태 읽기 ----------
+// ---------- 2. 학생 말에서 상태 읽기 (교사 화면 기록용) ----------
 
-// 조건부 말이 있으면 조건부. 찬성·반대가 같이 있으면 먼저 나온 쪽을 학생 입장으로 본다
-// ("지어야지. 반대하는 건 이기적" → 찬성).
+// 조건부 말이 있으면 조건부. 찬성·반대가 같이 있으면 먼저 나온 쪽을 학생 입장으로 본다.
 function detectStance(text, dlg) {
-  // "반대하는 사람들", "반대로" 처럼 다른 사람 이야기를 할 때 쓰는 말은 학생 자신의 입장으로 세지 않는다
   let body = strip(text);
   (dlg.stanceIgnore || []).forEach((w) => { body = body.split(strip(w)).join(' '); });
   const hits = dlg.stanceWords
@@ -209,186 +220,109 @@ function detectStance(text, dlg) {
   return hits[0].stance;
 }
 
-// 의견·생각 변화 말에서만 호출한다. 새로 드러난 것들을 돌려준다.
+// 의견·생각 변화 말에서만 호출한다. 이 말에서 드러난 것들을 돌려준다.
 function absorb(d, text, m) {
   const dlg = m.dialog;
   const turn = d.turns.length;
-  const found = { newStance: null, stanceChange: null, newAspects: [], newPersons: [], cited: false, assertionWord: null };
+  const found = { cited: false, persons: [] };
 
   const stance = detectStance(text, dlg);
   if (stance && stance !== d.stance) {
-    if (d.stance === '모름') found.newStance = stance;
-    else found.stanceChange = { from: d.stance, to: stance };
     d.stance = stance;
     d.stanceHistory.push({ stance, turn });
   }
   (m.aspects || []).forEach((a) => {
-    if (hasAny(text, a.keywords) && !d.aspects.includes(a.id)) {
-      d.aspects.push(a.id);
-      found.newAspects.push(a);
-    }
+    if (hasAny(text, a.keywords) && !d.aspects.includes(a.id)) d.aspects.push(a.id);
   });
   dlg.persons.forEach((p) => {
-    if (hasAny(text, p.words) && !d.persons.includes(p.name)) {
-      d.persons.push(p.name);
-      found.newPersons.push(p.name);
-    }
+    if (!hasAny(text, p.words)) return;
+    found.persons.push(p.name);
+    if (!d.persons.includes(p.name)) d.persons.push(p.name);
   });
   found.cited = citesArticle(text, m);
   if (found.cited) d.evidence = true;
-  if (hasAny(text, (m.wordLists || {}).assertion)) {
-    d.usedAssertion = true;
-    found.assertionWord = ((m.wordLists || {}).assertion || []).find((w) => hasAny(text, [w])) || null;
-  }
+  if (hasAny(text, (m.wordLists || {}).assertion)) d.usedAssertion = true;
   if (hasAny(text, (m.wordLists || {}).otherView)) d.otherView = true;
   return found;
 }
 
-// ---------- 4. 받아 주는 말 ----------
+// ---------- 3. 학생 말을 그대로 비춰 주는 말 (평가하지 않는다) ----------
 
-function chooseAck(d, found, dlg) {
-  const acks = dlg.acks;
-  const picks = [];
-  if (found.newStance) picks.push({ key: 'stance', text: acks.stance[found.newStance] });
-  if (found.cited) picks.push({ key: 'evidence', text: acks.evidence });
-  if (found.newAspects.length) picks.push({ key: 'aspect', text: fill(acks.aspect, { aspect: found.newAspects[0].name }) });
-  if (found.newPersons.length) picks.push({ key: 'person', text: fill(acks.person, { person: found.newPersons[0] }) });
+// 첫 문장 조각을 따옴표 안에 넣어 보여 준다
+function firstClause(text) {
+  const piece = String(text).split(/[.?!\n]/).map((s) => s.trim()).find(Boolean) || String(text).trim();
+  const chars = Array.from(piece);
+  return chars.length > 28 ? `${chars.slice(0, 28).join('')}…` : piece;
+}
 
-  // 같은 틀을 연속으로 쓰지 않는다
-  let pick = picks.find((p) => p.key !== d.lastAck);
-  if (!pick) {
-    const n = acks.generic.length;
-    for (let i = 1; i <= n; i += 1) {
-      const idx = (d.genericIdx + i) % n;
-      if (`generic${idx}` !== d.lastAck) {
-        d.genericIdx = idx;
-        pick = { key: `generic${idx}`, text: acks.generic[idx] };
-        break;
+function findNumber(text) {
+  const hit = String(text).match(/\d[\d,.]*\s?(?:%|퍼센트|건|곳|명|GW|도|톤|조|ha|mm)?/i);
+  return hit ? hit[0].trim() : null;
+}
+
+function genericAck(d, dlg) {
+  const list = dlg.acks.generic;
+  d.genericIdx = (d.genericIdx + 1) % list.length;
+  return list[d.genericIdx];
+}
+
+function ackFor(d, message, found, dlg) {
+  const a = dlg.acks;
+  switch (d.currentQ) {
+    case 'OPEN':
+      return fill(a.first, { quote: firstClause(message) });
+    case 'EVID': {
+      const num = findNumber(message);
+      if (num) {
+        d.lastNum = num;
+        return fill(a.number, { num });
       }
+      return found.cited ? a.cited : genericAck(d, dlg);
     }
-  }
-  d.lastAck = pick.key;
-  return pick.text;
-}
-
-// ---------- 5. 다음 질문 고르기 ----------
-
-function conditionMet(id, d, rules) {
-  switch (id) {
-    case 'Q1': return !d.evidence;
-    case 'Q2': return d.persons.length === 0 || (d.persons.length === 1 && d.persons[0] === rules.q2OnlyPerson);
-    case 'Q3': return !rules.q3Persons.some((p) => d.persons.includes(p));
-    case 'Q4': return d.stance === '찬성' && d.usedAssertion;
-    case 'Q5': return !rules.q5Aspects.some((a) => d.aspects.includes(a));
-    case 'Q8': return !d.otherView;
-    default: return false;
+    case 'SRC':
+      return found.persons.length ? fill(a.person, { person: found.persons[0] }) : genericAck(d, dlg);
+    case 'ABSENT':
+      return found.persons.length ? fill(a.people, { person: found.persons[0] }) : genericAck(d, dlg);
+    case 'EXPR':
+      return fill(a.read, { quote: firstClause(message) });
+    default:
+      return genericAck(d, dlg);
   }
 }
 
-function isFinished(d, dlg) {
-  return d.asked.includes(dlg.closing[dlg.closing.length - 1]);
-}
+// ---------- 4. 다음 질문 ----------
 
-function pickNext(d, dlg) {
-  if (isFinished(d, dlg)) return null;
-  // 생각이 움직였다는 말에 이미 "무엇 때문에?"를 물었으면, 비슷한 Q6(생각이 달라진 부분)은 건너뛴다
-  const closing = d.changeAsked ? dlg.closing.slice(1) : dlg.closing;
-  const ids = d.closing
-    ? closing.slice()
-    : dlg.priority.filter((id) => conditionMet(id, d, dlg.rules)).concat(closing);
-  return ids.find((id) => !d.asked.includes(id)) || null;
-}
-
-function quote(text, dlg) {
-  const max = (dlg.probe && dlg.probe.quoteMax) || 40;
-  const chars = Array.from(String(text).replace(/\s+/g, ' ').trim());
-  return chars.length > max ? `${chars.slice(0, max).join('')}…` : chars.join('');
+function questionText(d, dlg, id) {
+  const q = dlg.questions[id];
+  if (!q) return '';
+  return id === 'SRC' && d.lastNum && q.textNumber ? fill(q.textNumber, { num: d.lastNum }) : q.text;
 }
 
 function askNext(d, dlg) {
-  const id = pickNext(d, dlg);
-  if (!id) return dlg.reactions.done;
+  const id = dlg.flow.find((x) => !d.asked.includes(x));
+  if (!id) {
+    d.closed = true;
+    return dlg.reactions.closing;
+  }
   d.asked.push(id);
   d.currentQ = id;
   d.follow = 0;
-  d.tailActive = false;
-  d.tailHinted = false;
-
-  // 처음 한 말과 방금 한 말을 나란히 보여 준다(판단은 학생이 한다)
-  if (dlg.closing.includes(id) && !d.mirrorFirstLastDone && d.said.length >= 2 && dlg.probe) {
-    d.mirrorFirstLastDone = true;
-    const mirror = fill(dlg.probe.mirrorFirstLast, {
-      first: quote(d.said[0].text, dlg),
-      last: quote(d.said[d.said.length - 1].text, dlg)
-    });
-    return join(mirror, dlg.questions[id].text);
-  }
-  return dlg.questions[id].text;
+  d.qText = questionText(d, dlg, id);
+  return d.qText;
 }
 
-function join(...parts) {
-  return parts.filter(Boolean).join(' ');
-}
-
-// ---------- 꼬리질문 ----------
-
-function isVague(text, m) {
+function isVague(text, m, d) {
   const p = m.dialog.probe;
   const short = Array.from(lettersOnly(text)).length < p.vagueMaxLength;
-  return short && !citesArticle(text, m) && !hasAny(text, (m.wordLists || {}).reason);
+  const direct = hasAny(text, answerSpec(d, m.dialog).words);
+  return short && !direct && !citesArticle(text, m) && !hasAny(text, (m.wordLists || {}).reason);
 }
 
-// 학생 말을 보고 바로 이어 묻는다. 우선순위: 단정 표현 → 막연한 답 → 입장 변화 → 새 입장 → 새 측면 → 새 사람
-// 한 질문에서 probe.maxFollow 번까지만 이어 묻고, 마무리 질문(Q6, Q7)에서는 하지 않는다.
-function followUp(d, text, found, m) {
-  const dlg = m.dialog;
-  const p = dlg.probe;
-  if (!p || d.follow >= p.maxFollow || d.closing || dlg.closing.includes(d.currentQ)) return null;
+// ---------- 5. 힌트 ----------
 
-  let kind = null;
-  let reply = null;
-  // 지금 질문의 답에 나올 단어로 이미 답했다면, 그 측면·사람을 또 이어 묻지 않는다
-  const direct = hasAny(text, answerSpec(d, dlg).words);
-  if (found.assertionWord && !d.assertProbed) {
-    d.assertProbed = true;
-    kind = 'tail';
-    reply = fill(p.assertion, { word: found.assertionWord });
-  } else if (d.currentQ === null) {
-    // 첫 질문 뒤에는 바로 Q1(근거)로 이어 간다
-    return null;
-  } else if (isVague(text, m)) {
-    kind = 'concretize';
-    reply = p.concretize[d.concretizeIdx % p.concretize.length];
-    d.concretizeIdx += 1;
-  } else if (found.stanceChange) {
-    kind = 'mirror';
-    reply = fill(p.mirrorStance, found.stanceChange);
-  } else if (found.newStance) {
-    kind = 'tail';
-    reply = p.stance[found.newStance];
-  } else if (!direct && found.newAspects.length && p.aspect[found.newAspects[0].id]) {
-    kind = 'tail';
-    reply = p.aspect[found.newAspects[0].id];
-  } else if (!direct && found.newPersons.length) {
-    kind = 'tail';
-    reply = fill(p.person, { person: found.newPersons[0] });
-  }
-  if (!reply) return null;
-
-  d.follow += 1;
-  d.tailActive = true;
-  d.tailHinted = false;
-  d.turns[d.turns.length - 1].follow = kind;
-  return reply;
-}
-
-// ---------- 힌트 ----------
-
-// 지금 질문. 첫 질문 전이면 opening, 생각 변화 질문('CH')은 힌트가 없다.
 function currentQuestion(d, dlg) {
-  if (d.currentQ === null) return { id: 'OPEN', text: dlg.opening.question, hints: dlg.opening.hints };
-  if (dlg.questions[d.currentQ]) return { id: d.currentQ, ...dlg.questions[d.currentQ] };
-  return { id: d.currentQ, text: dlg.reactions.change, hints: [] };
+  if (d.currentQ === 'CH') return { id: 'CH', text: d.qText, hints: [] };
+  return { id: d.currentQ, ...dlg.questions[d.currentQ], text: d.qText };
 }
 
 function useHint(d, q, level) {
@@ -399,37 +333,34 @@ function useHint(d, q, level) {
   }
 }
 
-// ---------- 3. 분류별 반응 ----------
+// ---------- 6. 분류별 반응 ----------
 
-function respond(d, cls, message, m) {
+function respond(d, cls, message, m, opts) {
   const dlg = m.dialog;
   const r = dlg.reactions;
 
-  if (cls === 'offtopic') return r.offtopic;
+  if (d.closed) return r.done;
 
-  if (cls === 'mood') {
-    const q = currentQuestion(d, dlg);
-    if (q.hints.length) useHint(d, q, 1);
-    return join(r.mood, q.hints[0] || q.text);
+  // 마지막 한 번: 말을 받고 마무리한다
+  if (opts && opts.last) {
+    if (cls === 'opinion' || cls === 'change') {
+      absorb(d, message, m);
+      d.said.push({ n: d.turns.length, text: message.trim() });
+    }
+    d.closed = true;
+    return r.closing;
   }
 
+  if (cls === 'offtopic') return join(r.backToQ, d.qText);
+  if (cls === 'mood') return join(r.moodBack, d.qText);
   if (cls === 'askAI') return join(r.askAI, askNext(d, dlg));
 
   if (cls === 'factQ') {
     const s = findSentence(message, m);
-    return join(s ? fill(r.factFound, { sentence: s }) : r.factNotFound, askNext(d, dlg));
+    return join(s ? fill(r.factFound, { sentence: s }) : r.factNotFound, r.factBack, d.qText);
   }
 
   if (cls === 'unsure') {
-    // 이어 묻기에 막힌 경우: 먼저 꼬리질문용 힌트를 주고, 그래도 어려워하면 다음 질문으로 넘어간다
-    if (d.tailActive) {
-      if (!d.tailHinted) {
-        d.tailHinted = true;
-        useHint(d, { id: 'TAIL' }, (d.hints.TAIL || 0) + 1);
-        return dlg.probe.tailHint;
-      }
-      return join(r.unsureBridge, askNext(d, dlg));
-    }
     const q = currentQuestion(d, dlg);
     const used = d.hints[q.id] || 0;
     const limit = Math.min(2, q.hints.length);
@@ -443,31 +374,57 @@ function respond(d, cls, message, m) {
   // opinion, change
   const found = absorb(d, message, m);
   d.said.push({ n: d.turns.length, text: message.trim() });
-  d.tailActive = false;
-  d.tailHinted = false;
-  if (cls === 'change' && !d.changeAsked && !isFinished(d, dlg)) {
+
+  if (cls === 'change' && !d.changeAsked && d.currentQ !== 'LOOK') {
     d.changeAsked = true;
-    d.closing = true;
     d.currentQ = 'CH';
+    d.qText = r.change;
     return r.change;
   }
-  const ack = chooseAck(d, found, dlg);
-  const follow = followUp(d, message, found, m);
-  return join(ack, follow || askNext(d, dlg));
+
+  const canProbe = d.currentQ !== 'CH' && d.currentQ !== 'LOOK';
+  if (canProbe && d.follow < dlg.probe.maxFollow && isVague(message, m, d)) {
+    d.follow += 1;
+    d.turns[d.turns.length - 1].follow = 'concretize';
+    const text = dlg.probe.concretize[d.concretizeIdx % dlg.probe.concretize.length];
+    d.concretizeIdx += 1;
+    return text;
+  }
+
+  const ack = ackFor(d, message, found, dlg);
+  const next = askNext(d, dlg);
+  return d.closed ? next : join(ack, next);
 }
 
-// mock 모드: 학생 말에 대한 답을 만든다. { cls, reply, counted }
-function handle(rec, message, materials, now) {
+// 학생 화면 챗봇 표정: 딴소리·기분 → point, 모르겠다(힌트) → hint, 근거를 되묻는 질문 → curious, 그 밖 → basic
+function faceOfClass(cls) {
+  if (cls === 'offtopic' || cls === 'mood') return 'point';
+  if (cls === 'unsure') return 'hint';
+  return 'basic';
+}
+
+function faceOf(d, cls) {
+  const face = faceOfClass(cls);
+  if (face !== 'basic') return face;
+  if (d.closed) return 'basic';
+  const last = d.turns[d.turns.length - 1];
+  return (last && last.follow) || CURIOUS_QUESTIONS.includes(d.currentQ) ? 'curious' : 'basic';
+}
+
+// mock 모드: 학생 말에 대한 답을 만든다. opts.last 는 마지막으로 보낼 수 있는 한 번.
+function handle(rec, message, materials, now, opts) {
   const d = ensure(rec);
+  sync(d, materials.dialog);
   const cls = classify(message, materials, d);
   recordTurn(d, cls, now || new Date().toISOString());
-  const reply = respond(d, cls, message, materials);
-  return { cls, reply, counted: countsTowardLimit(cls) };
+  const reply = respond(d, cls, message, materials, opts);
+  return { cls, reply, counted: countsTowardLimit(cls), face: faceOf(d, cls) };
 }
 
 // real 모드: AI에게 보내기 전 검사. 막으면 { cls, reply }, 통과하면 null.
 function gate(rec, message, materials, now) {
   const d = ensure(rec);
+  sync(d, materials.dialog);
   const dlg = materials.dialog;
   const cls = classify(message, materials, d);
   recordTurn(d, cls, now || new Date().toISOString());
@@ -477,4 +434,4 @@ function gate(rec, message, materials, now) {
   return null;
 }
 
-module.exports = { classify, handle, gate, ensure, countsTowardLimit, NOT_COUNTED };
+module.exports = { classify, handle, gate, ensure, countsTowardLimit, faceOfClass, NOT_COUNTED };

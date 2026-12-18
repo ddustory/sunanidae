@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 420" role="img" aria-label="산자락에 태양광 패널이 늘어선 모습을 그린 그림">
+  <rect width="800" height="420" fill="#DDF3FD"/>
+  <circle cx="650" cy="92" r="44" fill="#FFFFFF"/>
+  <ellipse cx="170" cy="86" rx="70" ry="20" fill="#FFFFFF"/>
+  <ellipse cx="215" cy="70" rx="48" ry="16" fill="#FFFFFF"/>
+  <ellipse cx="470" cy="60" rx="60" ry="16" fill="#FFFFFF" opacity="0.9"/>
+  <path d="M0 300 L170 150 L290 240 L430 110 L600 250 L720 170 L800 230 L800 420 L0 420 Z" fill="#B9B2E8"/>
+  <path d="M0 340 L130 240 L260 310 L400 210 L560 320 L690 250 L800 310 L800 420 L0 420 Z" fill="#8F85DC"/>
+  <path d="M0 380 L200 300 L420 350 L620 295 L800 345 L800 420 L0 420 Z" fill="#6C5CE7"/>
+  <g fill="#1E9BD7" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round">
+    <path d="M250 338 L310 322 L322 346 L258 364 Z"/>
+    <path d="M330 320 L390 306 L400 330 L340 346 Z"/>
+    <path d="M410 304 L470 292 L478 314 L418 328 Z"/>
+    <path d="M492 292 L548 282 L554 302 L498 314 Z"/>
+    <path d="M268 372 L336 354 L350 380 L280 400 Z"/>
+    <path d="M358 352 L424 336 L434 360 L368 378 Z"/>
+    <path d="M446 334 L508 322 L516 344 L454 358 Z"/>
+    <path d="M530 322 L590 312 L596 332 L536 344 Z"/>
+  </g>
+  <g stroke="#FFFFFF" stroke-width="2" opacity="0.8">
+    <path d="M285 330 L290 355"/><path d="M365 313 L370 338"/><path d="M444 298 L448 321"/><path d="M523 287 L526 308"/>
+  </g>
+</svg>

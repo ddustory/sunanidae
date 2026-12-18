@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>교사 화면 - 관점 균형 읽기 도우미</title>
+  <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="teacher.css">
 </head>
 <body>
@@ -13,18 +14,19 @@
     <div class="t-actions">
       <button id="refreshBtn" type="button">새로고침</button>
       <button id="csvBtn" type="button">CSV 내려받기</button>
-      <button id="rosterBtn" type="button">명단 붙여넣기</button>
+      <button id="rosterBtn" type="button">번호 발급·명단</button>
     </div>
   </header>
 
   <div id="alerts" class="t-alerts" hidden></div>
 
   <section id="rosterBox" class="t-roster" hidden>
-    <p>한 줄에 <b>번호,이름</b>을 하나씩 붙여 넣으십시오. 예) <code>1,김하나</code></p>
-    <p class="t-note">이름은 이 브라우저에만 저장됩니다. 서버로 전송하거나 logs.json 에 저장하지 않습니다.</p>
-    <textarea id="rosterText" rows="6" placeholder="1,김하나&#10;2,이두리"></textarea>
+    <p>한 줄에 <b>이름</b>을 하나씩 붙여 넣고 [저장]을 누르면 학생마다 겹치지 않는 <b>4자리 번호</b>가 발급됩니다. 예) <code>김하나</code> → <code>4821,김하나</code></p>
+    <p class="t-note">번호와 이름의 연결은 이 브라우저에만 저장됩니다. 서버로 전송하거나 logs.json 에 저장하지 않습니다. 학생에게는 [번호표 내려받기]로 받은 번호를 나눠 주십시오.</p>
+    <textarea id="rosterText" rows="6" placeholder="김하나&#10;이두리"></textarea>
     <div class="t-actions">
-      <button id="rosterSave" type="button">저장</button>
+      <button id="rosterSave" type="button">저장·번호 발급</button>
+      <button id="codesBtn" type="button" class="ghost">번호표 내려받기</button>
       <button id="rosterClear" type="button" class="ghost">명단 지우기</button>
       <button id="rosterClose" type="button" class="ghost">닫기</button>
       <span id="rosterMsg" class="t-note"></span>

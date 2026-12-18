@@ -1,5 +1,5 @@
 const MAX_LENGTH = 300;
-const MAX_TURNS = 10;
+const MAX_TURNS = 11;
 
 const MESSAGES = {
   length: '300자 안으로 써 주세요',
@@ -9,8 +9,8 @@ const MESSAGES = {
   limit: '보낼 수 있는 횟수를 모두 썼어요. [이야기 마치기]를 눌러 주세요.'
 };
 
-// 10번 횟수에 포함하지 않는 막힘: 글자 수 오류, 개인정보, 비속어, 횟수 초과
-// (수업 외·기분·모르겠다는 말은 dialog.js 가 판단한다)
+// 횟수에 포함하지 않는 막힘: 글자 수 오류, 개인정보, 비속어, 횟수 초과
+// (모르겠어·딴소리·기분 말을 포함해 보낸 말은 모두 한 번으로 센다)
 const NOT_COUNTED = ['length', 'privacy', 'abuse', 'limit'];
 
 function normalize(text) {

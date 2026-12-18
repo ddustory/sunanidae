@@ -57,18 +57,44 @@ function loadRoster() {
   }
 }
 
+// 한 줄에 "이름" 또는 "번호,이름". 번호가 없는 줄에는 겹치지 않는 4자리 번호를 새로 준다
+function randomCode(used) {
+  for (let i = 0; i < 1000; i += 1) {
+    const n = 1000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 9000);
+    if (!used.has(n)) return n;
+  }
+  return null;
+}
+
 function parseRoster(text) {
   const out = {};
+  const pending = [];
   let bad = 0;
   text.split(/\r?\n/).forEach((line) => {
-    if (!line.trim()) return;
-    const i = line.search(/[,\t]/);
-    const no = i > 0 ? Number(line.slice(0, i).trim()) : NaN;
-    const name = i > 0 ? line.slice(i + 1).trim().slice(0, 20) : '';
-    if (Number.isInteger(no) && no >= 1 && no <= 99 && name) out[no] = name;
-    else bad += 1;
+    const t = line.trim();
+    if (!t) return;
+    const m = t.match(/^(\d+)\s*[,\t]\s*(.+)$/);
+    if (m) {
+      const no = Number(m[1]);
+      const name = m[2].trim().slice(0, 20);
+      if (m[1].length === 4 && no >= 1000 && !out[no]) out[no] = name;
+      else bad += 1;
+    } else if (/^\d+$/.test(t)) {
+      bad += 1;
+    } else {
+      pending.push(t.replace(/[,\t]/g, ' ').slice(0, 20));
+    }
   });
-  return { out, bad };
+  const used = new Set([...Object.keys(out).map(Number), ...rows.map((r) => r.studentNo)]);
+  let issued = 0;
+  pending.forEach((name) => {
+    const no = randomCode(used);
+    if (no === null) { bad += 1; return; }
+    used.add(no);
+    out[no] = name;
+    issued += 1;
+  });
+  return { out, bad, issued };
 }
 
 function nameOf(no) {
@@ -156,7 +182,7 @@ function renderAlerts(alerts) {
   box.replaceChildren();
   box.hidden = alerts.length === 0;
   alerts.forEach((a) => {
-    const who = nameOf(a.studentNo) ? `${a.studentNo}번 ${nameOf(a.studentNo)}` : `${a.studentNo}번`;
+    const who = nameOf(a.studentNo) ? `${a.studentNo} ${nameOf(a.studentNo)}` : `${a.studentNo}`;
     box.append(h('p', { class: 't-alert', text: `${who} 학생이 위험 신호를 보냈습니다. (${fmtTime(a.at)}) 즉시 확인이 필요합니다.` }));
   });
 }
@@ -205,7 +231,7 @@ function renderList() {
         onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } }
       },
       h('div', { class: 't-row-head' },
-        h('span', { class: 't-no', text: `${r.studentNo}번` }),
+        h('span', { class: 't-no', text: `${r.studentNo}` }),
         name ? h('span', { class: 't-name', text: name }) : null,
         r.flag !== 'none' ? h('span', { class: `t-badge ${r.flag}`, text: r.flag === 'orange' ? `비속어 ${r.abuseCount}회` : r.flag === 'yellow' ? `수업 외 연속 ${r.offtopicMax}회` : '위험 신호' }) : null),
       h('div', { class: 't-row-meta', text: `${r.stageLabel} · 기사 ${fmtSeconds(r.articleSeconds)}` }),
@@ -230,14 +256,14 @@ function buildRadar(analysis, onPick, activeKey) {
   const R = 130;
   const svg = s('svg', { class: 't-radar', viewBox: '-70 0 540 390', role: 'img', 'aria-label': '관점 균형 지도' });
   for (let lv = 1; lv <= 5; lv += 1) {
-    svg.append(s('polygon', { points: AXIS_KEYS.map((k, i) => radarPoint(i, lv / 5, cx, cy, R).join(',')).join(' '), fill: lv === 5 ? '#f4faff' : 'none', stroke: '#c7e0f2', 'stroke-width': 1 }));
+    svg.append(s('polygon', { points: AXIS_KEYS.map((k, i) => radarPoint(i, lv / 5, cx, cy, R).join(',')).join(' '), fill: lv === 5 ? '#F5F3FF' : 'none', stroke: '#E4DFFB', 'stroke-width': 1 }));
   }
   AXIS_KEYS.forEach((k, i) => {
     const [x, y] = radarPoint(i, 1, cx, cy, R);
-    svg.append(s('line', { x1: cx, y1: cy, x2: x, y2: y, stroke: '#c7e0f2' }));
+    svg.append(s('line', { x1: cx, y1: cy, x2: x, y2: y, stroke: '#E4DFFB' }));
   });
   for (let lv = 1; lv <= 5; lv += 1) {
-    svg.append(s('text', { x: cx + 4, y: cy - (R * lv) / 5 + 12, 'font-size': 10, fill: '#5a7184' }, String(lv)));
+    svg.append(s('text', { x: cx + 4, y: cy - (R * lv) / 5 + 12, 'font-size': 10, fill: '#6E6A85' }, String(lv)));
   }
 
   const hasBack = analysis.hasBack;
@@ -245,15 +271,15 @@ function buildRadar(analysis, onPick, activeKey) {
   const back = analysis.back.scores;
   if (analysis.available) {
     if (hasBack) {
-      svg.append(s('polygon', { points: polygon(back, cx, cy, R), fill: 'rgba(74,163,223,0.35)', stroke: '#1f6fa8', 'stroke-width': 2 }));
-      svg.append(s('polygon', { points: polygon(front, cx, cy, R), fill: 'none', stroke: '#1d2b36', 'stroke-width': 2, 'stroke-dasharray': '6 4' }));
+      svg.append(s('polygon', { points: polygon(back, cx, cy, R), fill: 'rgba(108,92,231,0.3)', stroke: '#6C5CE7', 'stroke-width': 2 }));
+      svg.append(s('polygon', { points: polygon(front, cx, cy, R), fill: 'none', stroke: '#A5A1BF', 'stroke-width': 2, 'stroke-dasharray': '6 4' }));
     } else {
-      svg.append(s('polygon', { points: polygon(front, cx, cy, R), fill: 'rgba(74,163,223,0.35)', stroke: '#1f6fa8', 'stroke-width': 2 }));
+      svg.append(s('polygon', { points: polygon(front, cx, cy, R), fill: 'rgba(108,92,231,0.3)', stroke: '#6C5CE7', 'stroke-width': 2 }));
     }
     const shown = hasBack ? back : front;
     AXIS_KEYS.forEach((k, i) => {
       const [x, y] = radarPoint(i, (shown[k] || 0) / 5, cx, cy, R);
-      svg.append(s('circle', { cx: x, cy: y, r: 4, fill: '#1f6fa8' }));
+      svg.append(s('circle', { cx: x, cy: y, r: 4, fill: '#6C5CE7' }));
     });
   }
 
@@ -283,10 +309,10 @@ function buildWheel(aspects) {
     const a1 = -Math.PI / 2 + ((i + 1) * 2 * Math.PI) / n - 0.03;
     const pt = (r, ang) => `${(cx + Math.cos(ang) * r).toFixed(1)} ${(cy + Math.sin(ang) * r).toFixed(1)}`;
     const d = `M ${pt(ro, a0)} A ${ro} ${ro} 0 0 1 ${pt(ro, a1)} L ${pt(ri, a1)} A ${ri} ${ri} 0 0 0 ${pt(ri, a0)} Z`;
-    svg.append(s('path', { d, fill: a.covered ? '#4aa3df' : '#e3e8ec', stroke: a.covered ? '#1f6fa8' : '#b6c0c8', 'stroke-width': 1 }));
+    svg.append(s('path', { d,     fill: a.covered ? '#6C5CE7' : '#E4DFFB', stroke: a.covered ? '#5A4BD6' : '#A5A1BF', 'stroke-width': 1 }));
   });
   const done = aspects.filter((a) => a.covered).length;
-  svg.append(s('text', { x: cx, y: cy + 6, 'text-anchor': 'middle', 'font-size': 18, 'font-weight': 'bold', fill: '#1d2b36' }, `${done}/${n}`));
+      svg.append(s('text', { x: cx, y: cy + 6, 'text-anchor': 'middle', 'font-size': 18, 'font-weight': 'bold', fill: '#2D2A3E' }, `${done}/${n}`));
   return svg;
 }
 
@@ -328,7 +354,7 @@ function renderDetail(d) {
 
   // 1) 활동 요약
   parts.push(h('section', null,
-    h('h2', { text: `${d.studentNo}번${name ? ` ${name}` : ''} — 활동 요약` }),
+    h('h2', { text: `${d.studentNo}${name ? ` ${name}` : ''} — 활동 요약` }),
     h('div', { class: 't-three' }, summary.lines.map((l, i) =>
       h('div', { class: 't-three-card' },
         h('div', { class: 't-three-title', text: `${i + 1}. ${l.title}` }),
@@ -350,7 +376,7 @@ function renderDetail(d) {
       buildWheel(analysis.aspects),
       h('ul', { class: 't-wheel-legend' }, analysis.aspects.map((a) =>
         h('li', null,
-          h('span', { class: 'sw', style: `background:${a.covered ? '#4aa3df' : '#e3e8ec'};border:1px solid ${a.covered ? '#1f6fa8' : '#b6c0c8'}` }),
+          h('span', { class: 'sw', style: `background:${a.covered ? '#6C5CE7' : '#E4DFFB'};border:1px solid ${a.covered ? '#5A4BD6' : '#A5A1BF'}` }),
           a.covered ? `${a.name} — ${a.firstTurn}번째 발화에서 처음 언급` : `${a.name} — 미언급`))),
       h('p', { class: 't-note', text: `이해관계자 중 언급: ${analysis.stakeholders.filter((x) => x.covered).map((x) => x.name).join(', ') || '없음'}` }))));
 
@@ -369,6 +395,8 @@ function renderDetail(d) {
             h('td', { class: 'num', text: scoreText(c.pre) }),
             h('td', { class: 'num', text: scoreText(c.post) }),
             h('td', { class: `num ${c.diff > 0 ? 'up' : c.diff < 0 ? 'down' : ''}`, text: c.diff === null ? '-' : c.diff > 0 ? `+${c.diff}` : String(c.diff) }))))),
+    h('h3', { text: '기사 요약 (원문)' }),
+    summary.change.articleSummary ? h('div', { class: 't-reflection', text: summary.change.articleSummary }) : h('p', { class: 't-note', text: '미작성' }),
     h('h3', { text: '재점검 서술형 답 (원문)' }),
     summary.change.reflection ? h('div', { class: 't-reflection', text: summary.change.reflection }) : h('p', { class: 't-note', text: '미작성' })));
 
@@ -450,22 +478,39 @@ function downloadCsv() {
 
 // ---------- 시작 ----------
 
+function downloadCodes() {
+  const nos = Object.keys(roster).map(Number).sort((a, b) => a - b);
+  const lines = ['번호,이름', ...nos.map((n) => [n, roster[n]].map(csvCell).join(','))];
+  const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = h('a', { href: URL.createObjectURL(blob), download: '번호표.csv' });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function rosterToText() {
+  return Object.keys(roster).map(Number).sort((a, b) => a - b).map((n) => `${n},${roster[n]}`).join('\n');
+}
+
 function setupRoster() {
   const box = $('rosterBox');
   $('rosterBtn').addEventListener('click', () => {
     box.hidden = !box.hidden;
-    $('rosterText').value = Object.keys(roster).map(Number).sort((a, b) => a - b).map((n) => `${n},${roster[n]}`).join('\n');
+    $('rosterText').value = rosterToText();
     $('rosterMsg').textContent = '';
   });
   $('rosterClose').addEventListener('click', () => { box.hidden = true; });
   $('rosterSave').addEventListener('click', () => {
-    const { out, bad } = parseRoster($('rosterText').value);
+    const { out, bad, issued } = parseRoster($('rosterText').value);
     roster = out;
     localStorage.setItem(ROSTER_KEY, JSON.stringify(roster));
-    $('rosterMsg').textContent = `${Object.keys(out).length}명 저장했습니다.${bad ? ` (형식이 맞지 않는 ${bad}줄은 제외했습니다)` : ''}`;
+    $('rosterText').value = rosterToText();
+    $('rosterMsg').textContent = `${Object.keys(out).length}명 저장했습니다.${issued ? ` 새 번호 ${issued}개를 발급했습니다.` : ''}${bad ? ` (형식이 맞지 않는 ${bad}줄은 제외했습니다)` : ''}`;
     renderList();
     if (selectedNo) loadDetail(selectedNo);
   });
+  $('codesBtn').addEventListener('click', downloadCodes);
   $('rosterClear').addEventListener('click', () => {
     roster = {};
     localStorage.removeItem(ROSTER_KEY);
