@@ -5,7 +5,9 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "node --watch server.js"
+    "dev": "node --watch server.js",
+    "demo": "node demo-server.js",
+    "demo:seed": "node seed-demo.js"
   },
   "dependencies": {
     "dotenv": "^16.4.5",
