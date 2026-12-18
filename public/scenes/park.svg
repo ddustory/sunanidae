@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <pattern id="wallpat" width="64" height="64" patternUnits="userSpaceOnUse">
+      <circle cx="32" cy="32" r="6" fill="#F5CFC4"/>
+      <circle cx="0" cy="0" r="4" fill="#F5CFC4"/><circle cx="64" cy="0" r="4" fill="#F5CFC4"/><circle cx="0" cy="64" r="4" fill="#F5CFC4"/><circle cx="64" cy="64" r="4" fill="#F5CFC4"/>
+    </pattern>
+    <pattern id="planks" width="160" height="52" patternUnits="userSpaceOnUse">
+      <path d="M0,50 H160 M80,0 V50" stroke="#E6BC82" stroke-width="4" fill="none"/>
+    </pattern>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#BFE6F7"/><stop offset="1" stop-color="#E2F6EA"/></linearGradient>
+  </defs>
+  <rect width="1600" height="900" fill="#FBE3DC"/>
+  <rect width="1600" height="640" fill="url(#wallpat)"/>
+  <rect y="640" width="1600" height="260" fill="#F3D3A1"/>
+  <rect y="640" width="1600" height="260" fill="url(#planks)"/>
+  <rect y="630" width="1600" height="14" fill="#E6BC82"/>
+  <g>
+    <rect x="980" y="170" width="400" height="290" rx="14" fill="#C89B7A"/>
+    <rect x="996" y="186" width="368" height="258" rx="8" fill="url(#sky)"/>
+    <path d="M996,380 Q1090,320 1180,370 T1364,350 V444 H996Z" fill="#8FD3A8"/>
+    <circle cx="1120" cy="350" r="30" fill="#5FAF7E"/><circle cx="1150" cy="346" r="34" fill="#5FAF7E"/>
+    <circle cx="1136" cy="352" r="5" fill="#FFB38A"/><circle cx="1158" cy="346" r="5" fill="#FFB38A"/>
+    <rect x="1176" y="186" width="8" height="258" fill="#C89B7A"/>
+    <path d="M980,190 Q1010,260 996,330 M1380,190 Q1350,260 1364,330" stroke="#F49AA8" stroke-width="22" fill="none" opacity=".75"/>
+  </g>
+  <g>
+    <rect x="560" y="180" width="260" height="170" rx="8" fill="#FFFDF7" stroke="#C89B7A" stroke-width="8"/>
+    <rect x="572" y="192" width="236" height="146" rx="4" fill="#BFE6F7"/>
+    <circle cx="610" cy="226" r="14" fill="#FFE08A"/>
+    <path d="M572,338 V296 Q620,248 672,296 Q712,262 756,298 Q786,280 808,300 V338Z" fill="#8FD3A8"/>
+    <path d="M572,338 V318 Q640,284 700,324 Q756,296 808,322 V338Z" fill="#5FAF7E"/>
+  </g>
+  <g>
+    <rect x="1030" y="540" width="460" height="36" rx="8" fill="#E8B27A"/>
+    <rect x="1046" y="576" width="22" height="130" fill="#D99B66"/><rect x="1452" y="576" width="22" height="130" fill="#D99B66"/>
+    <ellipse cx="1130" cy="530" rx="50" ry="14" fill="#FFFDF7"/><path d="M1080,530 q50,-40 100,0Z" fill="#F49AA8"/>
+    <circle cx="1280" cy="520" r="22" fill="#FFB38A"/><circle cx="1330" cy="526" r="20" fill="#FFB38A"/><circle cx="1380" cy="520" r="22" fill="#FFB38A"/>
+    <rect x="1240" y="540" width="180" height="6" fill="#D99B66"/>
+  </g>
+  <g>
+    <rect x="80" y="520" width="240" height="130" rx="14" fill="#C9B6F0"/><rect x="80" y="480" width="240" height="60" rx="18" fill="#DCCDF6"/>
+    <rect x="110" y="650" width="16" height="30" fill="#D99B66"/><rect x="274" y="650" width="16" height="30" fill="#D99B66"/>
+  </g>
+  <ellipse cx="800" cy="860" rx="640" ry="40" fill="#E6BC82" opacity=".5"/>
+</svg>
