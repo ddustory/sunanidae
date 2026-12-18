@@ -1,0 +1,14 @@
+{
+  "name": "garam-reading",
+  "version": "1.0.0",
+  "description": "관점 균형 읽기 도우미 (가람군 산지 태양광)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2"
+  }
+}
