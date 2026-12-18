@@ -1,19 +1,8 @@
-const { MOCK_QUESTIONS, MOCK_DONE, buildSystemPrompt } = require('./prompts');
+const { MOCK_QUESTIONS, buildSystemPrompt } = require('./prompts');
 
+// real 모드에서 AI 답이 질문으로 끝나지 않을 때 붙이는 질문 (mock 모드 대화는 dialog.js 가 맡는다)
 function nextQuestion(aiTurns) {
   return MOCK_QUESTIONS[Math.min(aiTurns, MOCK_QUESTIONS.length - 1)];
-}
-
-function mirror(message) {
-  const oneLine = message.replace(/\s+/g, ' ').trim();
-  const chars = Array.from(oneLine);
-  const short = chars.length > 30 ? chars.slice(0, 30).join('') + '…' : oneLine;
-  return `"${short}"라고 말했구나.`;
-}
-
-function mockReply(message, aiTurns) {
-  if (aiTurns >= MOCK_QUESTIONS.length) return `${mirror(message)} ${MOCK_DONE}`;
-  return `${mirror(message)} ${MOCK_QUESTIONS[aiTurns]}`;
 }
 
 async function realReply(article, history, message, aiTurns) {
@@ -43,9 +32,8 @@ async function realReply(article, history, message, aiTurns) {
 }
 
 // history: [{ role: 'user' | 'assistant', content }]
-async function getReply({ mode, article, history, message, aiTurns }) {
-  if (mode === 'real') return realReply(article, history, message, aiTurns);
-  return mockReply(message, aiTurns);
+async function getReply({ article, history, message, aiTurns }) {
+  return realReply(article, history, message, aiTurns);
 }
 
 module.exports = { getReply };

@@ -5,6 +5,7 @@ const fs = require('fs');
 const safety = require('./safety');
 const logs = require('./logs');
 const ai = require('./ai');
+const dialog = require('./dialog');
 const { FIRST_MESSAGE } = require('./prompts');
 
 const app = express();
@@ -31,8 +32,9 @@ app.get('/api/health', (req, res) => {
 
 app.get('/api/materials', (req, res) => {
   try {
-    // 안전장치 단어 목록은 학생에게 보내지 않는다
-    const { safety: hidden, ...forStudent } = loadMaterials();
+    // 안전장치·대화 규칙 단어 목록은 학생에게 보내지 않는다. 입력창 검사용 비속어 목록만 예외
+    const { safety: lists, dialog: _dialog, ...forStudent } = loadMaterials();
+    forStudent.safety = { abuseWords: (lists && lists.abuseWords) || [] };
     res.json(forStudent);
   } catch (e) {
     res.status(500).json({ ok: false, error: '수업 자료를 읽지 못했어요.' });
@@ -50,6 +52,15 @@ app.get('/api/chat/history', (req, res) => {
     max: safety.MAX_TURNS,
     stopped: rec.stopped
   });
+});
+
+// 교사 화면이 위험 신호 알림을 가져가는 주소 (확인하지 않은 것만, 번호로만 구분)
+app.get('/api/teacher/alerts', (req, res) => {
+  res.json({ alerts: logs.unhandledAlerts() });
+});
+
+app.get('/api/teacher/students', (req, res) => {
+  res.json({ students: logs.studentList() });
 });
 
 const inFlight = new Set();
@@ -82,11 +93,13 @@ app.post('/api/chat', async (req, res) => {
   }
 
   if (blocked) {
-    const studentText = blocked.guard === 'privacy' ? HIDDEN_PRIVACY_TEXT : blocked.guard === 'length' ? '' : message;
+    // 비속어로 막힌 글은 저장하지 않고 막힌 횟수만 남긴다
+    const keepText = blocked.guard !== 'abuse';
+    const studentText = blocked.guard === 'privacy' ? HIDDEN_PRIVACY_TEXT : blocked.guard === 'length' || !keepText ? '' : message;
     if (studentText) {
       rec.messages.push({ role: 'student', text: studentText, at: now, blocked: blocked.guard });
     }
-    rec.messages.push({ role: 'guard', guard: blocked.guard, text: blocked.message, at: now });
+    if (keepText) rec.messages.push({ role: 'guard', guard: blocked.guard, text: blocked.message, at: now });
     rec.guards.push({ guard: blocked.guard, at: now });
     if (!blocked.repeat && safety.countsTowardLimit(blocked.guard)) rec.count += 1;
     if (blocked.guard === 'risk') {
@@ -104,30 +117,44 @@ app.post('/api/chat', async (req, res) => {
     });
   }
 
+  const send = (reply, cls, counted, gated) => {
+    rec.messages.push({ role: 'student', text: message, at: now, ...(gated ? { blocked: cls } : {}) });
+    rec.messages.push({ role: 'ai', text: reply, cls, at: new Date().toISOString(), ...(gated ? { gate: true } : {}) });
+    if (counted) rec.count += 1;
+    logs.save();
+    res.json({
+      blocked: false,
+      reply,
+      cls,
+      remaining: Math.max(safety.MAX_TURNS - rec.count, 0),
+      stopped: false
+    });
+  };
+
+  // mock 모드: 규칙 기반 대화 엔진(dialog.js)이 학생 말을 보고 답한다
+  if (AI_MODE !== 'real') {
+    const out = dialog.handle(rec, message, materials, now);
+    return send(out.reply, out.cls, out.counted, false);
+  }
+
+  // real 모드: 수업 외 말과 "모르겠어"만 있는 말은 AI에게 보내지 않는다
+  const gated = dialog.gate(rec, message, materials, now);
+  if (gated) return send(gated.reply, gated.cls, false, true);
+
   const history = rec.messages
-    .filter((m) => (m.role === 'student' && !m.blocked) || m.role === 'ai')
+    .filter((m) => (m.role === 'student' && !m.blocked) || (m.role === 'ai' && !m.gate))
     .map((m) => ({ role: m.role === 'ai' ? 'assistant' : 'user', content: m.text }));
 
   inFlight.add(studentNo);
   try {
     const reply = await ai.getReply({
-      mode: AI_MODE,
       article: materials.article,
       history,
       message,
       aiTurns: rec.aiTurns
     });
-    rec.messages.push({ role: 'student', text: message, at: now });
-    rec.messages.push({ role: 'ai', text: reply, at: new Date().toISOString() });
-    rec.count += 1;
     rec.aiTurns += 1;
-    logs.save();
-    res.json({
-      blocked: false,
-      reply,
-      remaining: Math.max(safety.MAX_TURNS - rec.count, 0),
-      stopped: false
-    });
+    send(reply, 'ai', true, false);
   } catch (e) {
     console.error('AI 호출 실패:', e.message);
     res.status(502).json({ error: 'AI가 지금 대답하지 못해요. 잠시 뒤에 다시 보내 줘.' });

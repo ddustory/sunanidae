@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>교사 화면 - 관점 균형 읽기 도우미</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .t-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+    .t-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; background: #fff; border: 2px solid var(--line); border-left-width: 10px; border-radius: 12px; }
+    .t-row.red { border-color: #c62828; background: #fdecea; }
+    .t-row.orange { border-color: #ef8a00; background: #fff3e0; }
+    .t-row.yellow { border-color: #d4a900; background: #fffbe0; }
+    .t-no { font-weight: bold; font-size: 1.2rem; min-width: 70px; }
+    .t-badge { font-weight: bold; padding: 2px 10px; border-radius: 12px; color: #fff; }
+    .t-badge.red { background: #c62828; }
+    .t-badge.orange { background: #ef8a00; }
+    .t-badge.yellow { background: #d4a900; }
+    .t-meta { color: #4a6073; margin-left: auto; font-size: 0.95rem; }
+    .t-alert { background: #fdecea; border: 2px solid #c62828; border-radius: 12px; padding: 10px 14px; margin: 0 0 8px; }
+  </style>
+</head>
+<body>
+  <header class="top"><h1>교사 화면 - 학생 목록</h1></header>
+  <main>
+    <section class="step">
+      <h2>위험 신호 알림</h2>
+      <div id="alerts"><p class="note">아직 알림이 없어요.</p></div>
+      <h2>학생 목록</h2>
+      <p class="note">빨강은 위험 신호, 주황은 비속어로 전송이 막힌 횟수가 2번 이상인 학생, 노랑은 수업 외 말을 연속 3번 이상 한 학생이에요. 비속어로 막힌 문장은 저장하지 않아요.</p>
+      <ul id="list" class="t-list"></ul>
+      <p id="empty" class="note">아직 대화한 학생이 없어요.</p>
+    </section>
+  </main>
+  <script>
+    function text(tag, cls, value) {
+      const el = document.createElement(tag);
+      if (cls) el.className = cls;
+      el.textContent = value;
+      return el;
+    }
+
+    async function refresh() {
+      try {
+        const [s, a] = await Promise.all([
+          fetch('/api/teacher/students').then((r) => r.json()),
+          fetch('/api/teacher/alerts').then((r) => r.json())
+        ]);
+
+        const list = document.getElementById('list');
+        list.replaceChildren();
+        s.students.forEach((st) => {
+          const li = document.createElement('li');
+          li.className = 't-row ' + st.flag;
+          li.append(text('span', 't-no', st.studentNo + '번'));
+          if (st.flag === 'red') li.append(text('span', 't-badge red', '위험 신호'));
+          if (st.flag === 'orange') li.append(text('span', 't-badge orange', '비속어 ' + st.abuseCount + '회'));
+          if (st.flag === 'yellow') li.append(text('span', 't-badge yellow', '수업 외 말 연속 ' + st.offtopicMax + '회'));
+          li.append(text('span', 't-meta', '비속어 전송 막힘 ' + st.abuseCount + '회 · 대화 ' + st.used + '번'));
+          list.append(li);
+        });
+        document.getElementById('empty').hidden = s.students.length > 0;
+
+        const box = document.getElementById('alerts');
+        box.replaceChildren();
+        if (a.alerts.length === 0) {
+          box.append(text('p', 'note', '아직 알림이 없어요.'));
+        }
+        a.alerts.forEach((al) => {
+          box.append(text('p', 't-alert', al.studentNo + '번 학생이 위험 신호를 보냈어요. (' + new Date(al.at).toLocaleString('ko-KR') + ') "' + al.text + '"'));
+        });
+      } catch (e) {
+        document.getElementById('empty').textContent = '서버와 연결이 끊겼어요.';
+        document.getElementById('empty').hidden = false;
+      }
+    }
+
+    refresh();
+    setInterval(refresh, 5000);
+  </script>
+</body>
+</html>

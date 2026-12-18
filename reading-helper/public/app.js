@@ -96,9 +96,22 @@ function setChatMeta(remaining) {
   $('chatMeta').textContent = `남은 횟수 ${remaining}/${chatMax}`;
 }
 
+// 서버 safety.js 와 같은 방식(소문자, 공백 제거)으로 비교한다
+function hasAbuseWord(text) {
+  const words = (materials && materials.safety && materials.safety.abuseWords) || [];
+  const n = text.toLowerCase().replace(/\s+/g, '');
+  return words.some((w) => n.includes(w.toLowerCase().replace(/\s+/g, '')));
+}
+
+function refreshChatSend() {
+  const abusive = hasAbuseWord($('chatInput').value);
+  $('chatHint').hidden = !abusive;
+  $('chatSend').disabled = $('chatInput').disabled || abusive;
+}
+
 function setChatEnabled(enabled) {
   $('chatInput').disabled = !enabled;
-  $('chatSend').disabled = !enabled;
+  refreshChatSend();
   if (enabled) $('chatInput').focus();
 }
 
@@ -140,6 +153,7 @@ async function sendChat(event) {
   event.preventDefault();
   if (chatBusy || chatLocked) return;
   const input = $('chatInput');
+  if (hasAbuseWord(input.value)) return;
   const message = input.value;
   chatBusy = true;
   setChatEnabled(false);
@@ -300,6 +314,7 @@ function setup() {
   $('chatForm').addEventListener('submit', sendChat);
   $('chatInput').addEventListener('input', (e) => {
     $('chatCount').textContent = `${Array.from(e.target.value).length}/300`;
+    refreshChatSend();
   });
 
   $('prevBtn').addEventListener('click', () => {

@@ -35,4 +35,33 @@ function touch(studentNo) {
   return data.students[key];
 }
 
-module.exports = { get, touch, save };
+function unhandledAlerts() {
+  const out = [];
+  for (const [studentNo, rec] of Object.entries(data.students)) {
+    (rec.alerts || []).forEach((a) => {
+      if (!a.handled) out.push({ studentNo: Number(studentNo), at: a.at, text: a.text });
+    });
+  }
+  return out.sort((a, b) => a.at.localeCompare(b.at));
+}
+
+const ABUSE_ORANGE_AT = 2;
+const OFFTOPIC_YELLOW_AT = 3;
+
+// 교사 화면 학생 목록용: 빨강(위험 신호) > 주황(비속어 2번 이상) > 노랑(수업 외 말 연속 3번) > 표시 없음
+function studentList() {
+  const rank = { red: 0, orange: 1, yellow: 2, none: 3 };
+  return Object.entries(data.students)
+    .map(([studentNo, rec]) => {
+      const abuseCount = (rec.guards || []).filter((g) => g.guard === 'abuse').length;
+      const offtopicMax = (rec.dialog && rec.dialog.maxOfftopicStreak) || 0;
+      let flag = 'none';
+      if (rec.stopped) flag = 'red';
+      else if (abuseCount >= ABUSE_ORANGE_AT) flag = 'orange';
+      else if (offtopicMax >= OFFTOPIC_YELLOW_AT) flag = 'yellow';
+      return { studentNo: Number(studentNo), flag, abuseCount, offtopicMax, used: rec.count, stopped: !!rec.stopped };
+    })
+    .sort((a, b) => rank[a.flag] - rank[b.flag] || a.studentNo - b.studentNo);
+}
+
+module.exports = { get, touch, save, unhandledAlerts, studentList };
