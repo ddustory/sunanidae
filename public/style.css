@@ -1,0 +1,20 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Malgun Gothic", sans-serif;
+  background: #f5f1e6;
+}
+
+.top-bar {
+  padding: 16px 24px;
+  background: #2f6f4f;
+  color: #fff;
+}
+
+.top-bar h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
