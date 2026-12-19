@@ -1,7 +1,10 @@
 const fs = require('fs');
 const path = require('path');
 
-const FILE = path.join(__dirname, 'data', 'logs.json');
+// LOGS_FILE 은 연습용 데이터(demo-server.js)를 따로 쓸 때만 지정한다. 지정하지 않으면 data/logs.json 을 쓴다
+const FILE = process.env.LOGS_FILE
+  ? path.resolve(process.env.LOGS_FILE)
+  : path.join(__dirname, 'data', 'logs.json');
 
 function load() {
   try {

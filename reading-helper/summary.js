@@ -30,7 +30,8 @@ function highestDone(rec) {
 
 function stageOf(rec) {
   const done = highestDone(rec);
-  if (done >= 0) return { stage: Math.min(done + 1, 4), label: STAGE_LABELS[Math.min(done + 1, 4)] };
+  // 단계 번호 N을 마쳤으면, 지금은 N번 단계 이름(STAGE_LABELS[N])을 하는 중이다
+  if (done >= 0) return { stage: Math.min(done, 4), label: STAGE_LABELS[Math.min(done, 4)] };
   // 진행 기록이 생기기 전에 대화한 학생: 대화 기록으로 짐작한다
   if ((rec.messages || []).some((m) => m.role === 'student')) return { stage: 2, label: STAGE_LABELS[2] };
   return { stage: 0, label: STAGE_LABELS[0] };
@@ -96,20 +97,20 @@ function buildLines(ctx) {
     const firstTurn = ms[0].turn;
     const first = ms.filter((m) => m.turn === firstTurn);
     const later = ms.filter((m) => m.turn > firstTurn);
-    flowItems.push(`처음 언급(${firstTurn}번째 발언): ${formatMentions(first)}`);
-    if (later.length) flowItems.push(`이후 추가(${later[0].turn}번째 발언부터): ${formatMentions(later)}`);
+    flowItems.push(`처음 언급(${firstTurn}번째 발화): ${formatMentions(first)}`);
+    if (later.length) flowItems.push(`이후 추가(${later[0].turn}번째 발화부터): ${formatMentions(later)}`);
   }
 
   // 2줄: 변화
   const changeItems = [];
-  if (!analysis.available) changeItems.push('오각형: 분석할 문장이 없음');
-  else if (!analysis.hasBack || !analysis.front.sentenceCount) changeItems.push('오각형: 뒷부분 대화가 없어 비교하지 않음');
+  if (!analysis.available) changeItems.push('관점 균형 지도: 분석할 문장 없음');
+  else if (!analysis.hasBack || !analysis.front.sentenceCount) changeItems.push('관점 균형 지도: 후반 대화가 없어 비교 생략');
   else {
     const ch = AXES.filter((a) => analysis.change[a.key]);
-    if (!ch.length) changeItems.push('오각형: 앞부분과 뒷부분이 같음');
-    else ch.forEach((a) => changeItems.push(`오각형 ${a.name}: ${analysis.front.scores[a.key]}점 → ${analysis.back.scores[a.key]}점`));
+    if (!ch.length) changeItems.push('관점 균형 지도: 초반과 후반 동일');
+    else ch.forEach((a) => changeItems.push(`관점 균형 지도 ${a.name}: ${analysis.front.scores[a.key]}점 → ${analysis.back.scores[a.key]}점`));
   }
-  if (!checklist.some((c) => c.pre !== null) || !checklist.some((c) => c.post !== null)) changeItems.push('점검표: 처음 또는 재점검 기록이 없음');
+  if (!checklist.some((c) => c.pre !== null) || !checklist.some((c) => c.post !== null)) changeItems.push('점검표: 미기록');
   else {
     const ch = checklist.filter((c) => c.diff);
     if (!ch.length) changeItems.push('점검표: 점수 변화 없음');
@@ -120,15 +121,15 @@ function buildLines(ctx) {
   const helpItems = [];
   helpItems.push(help.hintsTotal
     ? `힌트 ${help.hintsTotal}회 (${help.hintsByQuestion.map((h) => `${h.label} ${h.count}회`).join(', ')})`
-    : '힌트: 받은 적 없음');
-  helpItems.push(`AI에게 정답을 물음: ${help.askAI}회`);
+    : '힌트: 없음');
+  helpItems.push(`AI에게 판단을 물은 횟수: ${help.askAI}회`);
   const blockParts = GUARD_LABELS.filter((g) => blocks[g.key] > 0).map((g) => `${g.label} ${blocks[g.key]}회`);
-  helpItems.push(blockParts.length ? `막힌 기록: ${blockParts.join(', ')}` : '막힌 기록: 없음');
+  helpItems.push(blockParts.length ? `제한된 발화: ${blockParts.join(', ')}` : '제한된 발화: 없음');
 
   return [
     { title: '대화 흐름', items: flowItems },
     { title: '변화', items: changeItems },
-    { title: 'AI 도움과 막힌 기록', items: helpItems }
+    { title: 'AI 도움과 제한된 발화', items: helpItems }
   ];
 }
 
@@ -162,8 +163,8 @@ function summarize(rec, materials, analysis) {
     .filter(([, count]) => count > 0)
     .map(([id, count]) => ({
       id,
-      label: id === 'OPEN' ? '첫 질문' : id,
-      question: id === 'OPEN' ? null : (questions[id] && questions[id].text) || null,
+      label: (questions[id] && questions[id].label) || id,
+      question: (questions[id] && questions[id].text) || null,
       count
     }));
   const help = {
@@ -185,7 +186,8 @@ function summarize(rec, materials, analysis) {
       diff: analysis.change[a.key]
     })),
     checklist,
-    reflection: progress.reflection || ''
+    reflection: progress.reflection || '',
+    articleSummary: progress.summary || ''
   };
 
   return {

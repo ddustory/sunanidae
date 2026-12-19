@@ -1,14 +1,26 @@
 const STORAGE_KEY = 'garam-reading-state-v2';
 const STEP_NAMES = ['읽기 태도 점검', '기사 읽기', '생각 나누기', '읽기 태도 재점검'];
-const LAST_STEP = 5;
+const LAST_STEP = 4;
+const MIN_SUMMARY = 20;
 
-const defaultState = { step: 0, studentNo: '', pre: {}, post: {}, postReflection: '' };
+const defaultState = { step: 0, studentNo: '', pre: {}, post: {}, postReflection: '', summary: '', introSeen: false, chatIntroSeen: false };
 let state = loadState();
 let materials = null;
 
+const FACES = ['basic', 'curious', 'hint', 'point'];
+
+function validStudentNo(value) {
+  const n = Number(value);
+  return /^\d{4}$/.test(String(value)) && Number.isInteger(n) && n >= 1000 && n <= 9999;
+}
+
 function loadState() {
   try {
-    return Object.assign({}, defaultState, JSON.parse(localStorage.getItem(STORAGE_KEY)));
+    const saved = Object.assign({}, defaultState, JSON.parse(localStorage.getItem(STORAGE_KEY)));
+    // 4자리 번호가 아닌 예전 기록은 번호 입력부터 다시 시작한다
+    if (saved.studentNo !== '' && !validStudentNo(saved.studentNo)) return Object.assign({}, defaultState);
+    if (saved.step > 0 && !validStudentNo(saved.studentNo)) saved.step = 0;
+    return saved;
   } catch (e) {
     return Object.assign({}, defaultState);
   }
@@ -22,6 +34,7 @@ function saveState() {
 function reportProgress(completed) {
   const body = { studentNo: state.studentNo, completed };
   if (completed === 1) body.answers = state.pre;
+  if (completed === 2) body.summary = state.summary;
   if (completed === 4) {
     body.answers = state.post;
     body.reflection = state.postReflection;
@@ -40,21 +53,22 @@ function allAnswered(answers) {
 }
 
 function canGoNext() {
-  if (state.step === 0) {
-    const n = Number(state.studentNo);
-    return Number.isInteger(n) && n >= 1 && n <= 99;
-  }
+  if (state.step === 0) return validStudentNo(state.studentNo);
   if (!materials) return false;
   if (state.step === 1) return allAnswered(state.pre);
+  if (state.step === 2) return Array.from(state.summary.trim()).length >= MIN_SUMMARY;
   if (state.step === 4) return allAnswered(state.post) && state.postReflection.trim().length > 0;
   return true;
 }
 
 function updateNav() {
   $('prevBtn').disabled = state.step === 0 || chatBusy;
-  $('nextBtn').textContent = state.step === 2 ? '다 읽었어요' : state.step === 3 ? '이야기 마치기' : '다음';
-  $('nextBtn').hidden = state.step === LAST_STEP;
+  $('nextBtn').textContent = state.step === 2 ? '다 읽었어요' : state.step === 3 ? '이야기 마치기' : state.step === 4 ? '마치기' : '다음';
+  $('nextBtn').hidden = false;
+  $('nextBtn').classList.toggle('finish', state.step === 2);
+  $('helpBtn').hidden = state.step === 0;
   $('nextBtn').disabled = !canGoNext() || chatBusy;
+  updateSummaryCount();
 }
 
 function render() {
@@ -79,24 +93,48 @@ function render() {
 let chatBusy = false;
 let chatLoadedFor = null;
 let chatLocked = false;
-let chatMax = 10;
+let chatMax = 11;
 
-function addBubble(kind, text) {
+let lastFace = null;
+
+function addBubble(kind, text, face) {
   const log = $('chatLog');
-  const div = document.createElement('div');
-  div.className = `bubble ${kind}`;
+  const isAi = kind.split(' ')[0] === 'ai';
+  const row = document.createElement('div');
+  row.className = `row ${isAi ? 'ai' : 'me'}`;
+  const bubble = document.createElement('div');
+  bubble.className = `bubble ${kind}`;
   const p = document.createElement('p');
   p.textContent = text;
-  div.append(p);
-  if (kind === 'ai') {
-    const tag = document.createElement('span');
-    tag.className = 'ai-tag';
-    tag.textContent = 'AI가 만든 답';
-    div.append(tag);
+  bubble.append(p);
+  if (isAi) {
+    const f = FACES.includes(face) ? face : 'basic';
+    const img = document.createElement('img');
+    img.className = 'avatar';
+    img.src = `img/chatbot-${f}.svg`;
+    img.alt = '';
+    const pending = kind.includes('pending');
+    if (!pending && f !== lastFace) img.classList.add('bounce');
+    if (!pending) lastFace = f;
+
+    const col = document.createElement('div');
+    const who = document.createElement('p');
+    who.className = 'who';
+    who.textContent = '물음이 · AI 챗봇';
+    col.append(who, bubble);
+    if (!kind.includes('pending')) {
+      const tag = document.createElement('span');
+      tag.className = 'ai-tag';
+      tag.textContent = 'AI가 만든 답';
+      bubble.append(tag);
+    }
+    row.append(img, col);
+  } else {
+    row.append(bubble);
   }
-  log.append(div);
-  div.scrollIntoView({ block: 'nearest' });
-  return div;
+  log.append(row);
+  row.scrollIntoView({ block: 'nearest' });
+  return row;
 }
 
 function addWarn(text) {
@@ -140,6 +178,7 @@ async function loadChat() {
   if (chatLoadedFor === state.studentNo) return;
   chatLoadedFor = state.studentNo;
   $('chatLog').replaceChildren();
+  lastFace = null;
   showChatNotice('');
   setChatEnabled(false);
   try {
@@ -147,16 +186,22 @@ async function loadChat() {
     if (!res.ok) throw new Error('bad status');
     const h = await res.json();
     chatMax = h.max;
-    addBubble('ai', h.firstMessage);
+    // 처음 한 번만 챗봇이 자기소개를 한다
+    if (!state.chatIntroSeen && h.messages.length === 0 && materials && materials.chatIntro) {
+      addBubble('ai', materials.chatIntro, 'basic');
+      state.chatIntroSeen = true;
+      saveState();
+    }
+    addBubble('ai', h.firstMessage, 'basic');
     h.messages.forEach((m) => {
       if (m.role === 'student') addBubble('me', m.text);
-      else if (m.role === 'ai') addBubble('ai', m.text);
+      else if (m.role === 'ai') addBubble('ai', m.text, m.face);
       else addWarn(m.text);
     });
     setChatMeta(h.remaining);
     chatLocked = h.stopped || h.remaining <= 0;
     if (h.stopped) showChatNotice('선생님께 먼저 이야기해 주세요. [이야기 마치기]를 눌러도 돼요.');
-    else if (h.remaining <= 0) showChatNotice('10번을 모두 썼어요. [이야기 마치기]를 눌러 주세요.');
+    else if (h.remaining <= 0) showChatNotice(`번을 모두 썼어요. [이야기 마치기]를 눌러 주세요.`);
     setChatEnabled(!chatLocked);
   } catch (e) {
     chatLoadedFor = null;
@@ -195,7 +240,7 @@ async function sendChat(event) {
         addWarn(data.message);
       } else {
         addBubble('me', message.trim());
-        addBubble('ai', data.reply);
+        addBubble('ai', data.reply, data.face);
       }
       setChatMeta(data.remaining);
       if (data.stopped) {
@@ -203,15 +248,8 @@ async function sendChat(event) {
         showChatNotice('선생님께 먼저 이야기해 주세요. [이야기 마치기]를 눌러도 돼요.');
       } else if (data.remaining <= 0) {
         chatLocked = true;
-        showChatNotice('10번을 모두 썼어요. 잠시 뒤 다음으로 넘어가요.');
-        setTimeout(() => {
-          if (state.step === 3) {
-            reportProgress(3);
-            state.step = 4;
-            saveState();
-            render();
-          }
-        }, 4000);
+        showChatNotice(`번을 모두 썼어요. [이야기 마치기]를 눌러 주세요.`);
+
       }
     }
   } catch (e) {
@@ -285,24 +323,161 @@ function renderCompare() {
   box.hidden = false;
 }
 
+function updateSummaryCount() {
+  const n = Array.from(state.summary.trim()).length;
+  const tpl = (materials && materials.article && materials.article.summaryNeed) || '';
+  $('summaryCount').textContent = `${n}자`;
+  $('summaryNeed').textContent = tpl.replace('{min}', MIN_SUMMARY);
+  $('summaryNeed').hidden = n >= MIN_SUMMARY || !tpl;
+  $('nextBtn').title = state.step === 2 && n < MIN_SUMMARY ? tpl.replace('{min}', MIN_SUMMARY) : '';
+}
+
+// 신문 기사처럼 보이는 기사 상자를 만든다 (읽기 단계와 대화 단계에서 같은 기사를 보여 준다)
+function buildArticle(article) {
+  const el = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  };
+  const box = el('article', 'news');
+
+  const head = el('div', 'news-head');
+  head.append(el('span', 'news-outlet', article.outlet || ''), el('span', 'news-section', article.section || ''));
+  box.append(head, el('h3', '', article.title), el('p', 'subtitle', article.subtitle));
+
+  const meta = el('div', 'news-meta');
+  const name = article.reporter || '';
+  meta.append(el('span', 'news-avatar', name.charAt(0)), el('span', 'news-reporter', name), el('span', 'news-date', article.date || ''));
+  box.append(meta);
+
+  if (article.photo) {
+    const fig = el('figure');
+    const img = el('img');
+    img.src = article.photo;
+    img.alt = article.photoAlt || '';
+    fig.append(img, el('figcaption', '', article.photoCaption || ''));
+    box.append(fig);
+  }
+
+  const body = el('div', 'body');
+  article.body.forEach((text, i) => {
+    const p = el('p');
+    if (i === 0 && article.bylinePrefix) p.append(el('span', 'byline', article.bylinePrefix + ' '));
+    p.append(text);
+    body.append(p);
+  });
+  box.append(body);
+  return box;
+}
+
 function renderMaterials() {
   const { issue, article, checklist } = materials;
   $('issueTitle').textContent = issue.title;
   $('issueNotice').textContent = issue.notice;
-  $('articleTitle').textContent = article.title;
-  $('articleSubtitle').textContent = article.subtitle;
-
-  $('articleBody').replaceChildren(
-    ...article.body.map((text) => {
-      const p = document.createElement('p');
-      p.textContent = text;
-      return p;
-    })
-  );
+  $('articleMount').replaceChildren(buildArticle(article));
+  $('chatArticleMount').replaceChildren(buildArticle(article));
+  // 좁은 화면에서는 [기사 다시 보기] 버튼으로 기사를 펼치고 접는다 (PC에서는 항상 펼쳐 둠)
+  $('chatArticleBox').classList.remove('open');
+  if (article.summaryPrompt) $('summaryLabel').textContent = article.summaryPrompt;
+  if (article.summaryPlaceholder) $('summaryInput').placeholder = article.summaryPlaceholder;
 
   $('postReflectionLabel').textContent = checklist.postQuestion;
   renderChecklist($('preChecklist'), 'pre');
   renderChecklist($('postChecklist'), 'post');
+}
+
+// ----- 소개 창 / 마무리 창 -----
+let introPage = 0;
+
+function setFace(imgEl, face) {
+  imgEl.src = `img/chatbot-${FACES.includes(face) ? face : 'basic'}.svg`;
+  imgEl.style.animation = 'none';
+  void imgEl.offsetWidth;
+  imgEl.style.animation = '';
+}
+
+function fillList(ul, entries, numbered) {
+  ul.replaceChildren(
+    ...entries.map((e, i) => {
+      const li = document.createElement('li');
+      if (typeof e === 'string') {
+        li.textContent = e;
+      } else {
+        const b = document.createElement('b');
+        if (numbered) {
+          const n = document.createElement('span');
+          n.className = 'num';
+          n.textContent = i + 1;
+          b.append(n);
+        }
+        b.append(e.head);
+        li.append(b, e.text);
+      }
+      return li;
+    })
+  );
+}
+
+function fillBubbles(box, lines) {
+  box.replaceChildren(
+    ...lines.map((t) => {
+      const p = document.createElement('p');
+      p.textContent = t;
+      return p;
+    })
+  );
+}
+
+function renderIntro() {
+  const pages = materials.onboarding.pages;
+  const page = pages[introPage];
+  const last = introPage === pages.length - 1;
+  $('introTitle').textContent = page.title;
+  $('introLead').textContent = page.lead;
+  fillList($('introList'), page.steps || page.items, Boolean(page.steps));
+  fillBubbles($('introBubbles'), page.bubbles || []);
+  setFace($('introFace'), page.face);
+  $('introDots').replaceChildren(
+    ...pages.map((_, i) => {
+      const s = document.createElement('span');
+      if (i === introPage) s.className = 'on';
+      return s;
+    })
+  );
+  $('introPrev').hidden = introPage === 0;
+  $('introNext').textContent = last ? page.lastButton || '시작하기' : '다음';
+}
+
+function openIntro() {
+  if (!materials || !materials.onboarding) return;
+  introPage = 0;
+  renderIntro();
+  $('introOverlay').hidden = false;
+  $('introNext').focus();
+}
+
+function closeIntro() {
+  $('introOverlay').hidden = true;
+  state.introSeen = true;
+  saveState();
+}
+
+function openFarewell() {
+  const f = materials && materials.finish;
+  if (!f) return;
+  $('farewellTitle').textContent = f.title;
+  $('farewellDoneTitle').textContent = f.doneTitle;
+  $('farewellNextTitle').textContent = f.nextTitle;
+  fillList($('farewellDone'), f.done);
+  fillList($('farewellNext'), f.next);
+  $('farewellFooter').textContent = f.footer || '';
+  $('farewellFooter').hidden = !f.footer;
+  fillBubbles($('farewellBubbles'), f.bubbles || []);
+  $('farewellClose').textContent = f.button || '마치기';
+  setFace($('farewellFace'), f.face);
+  $('farewellOverlay').hidden = false;
+  $('farewellClose').focus();
 }
 
 function setup() {
@@ -316,8 +491,16 @@ function setup() {
 
   $('studentNo').value = state.studentNo;
   $('postReflection').value = state.postReflection;
-
+  $('summaryInput').value = state.summary;
+  updateSummaryCount();
+  $('summaryInput').addEventListener('input', (e) => {
+    state.summary = e.target.value;
+    saveState();
+    updateSummaryCount();
+    updateNav();
+  });
   $('studentNo').addEventListener('input', (e) => {
+    e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4);
     state.studentNo = e.target.value;
     saveState();
     updateNav();
@@ -326,6 +509,10 @@ function setup() {
     state.postReflection = e.target.value;
     saveState();
     updateNav();
+  });
+  $('chatArticleToggle').addEventListener('click', () => {
+    const open = $('chatArticleBox').classList.toggle('open');
+    $('chatArticleToggle').textContent = open ? '기사 접기' : '기사 다시 보기';
   });
   $('chatForm').addEventListener('submit', sendChat);
   $('chatInput').addEventListener('input', (e) => {
@@ -341,11 +528,41 @@ function setup() {
     }
   });
   $('nextBtn').addEventListener('click', () => {
-    if (!canGoNext() || state.step >= LAST_STEP) return;
-    reportProgress(state.step);
+    if (!canGoNext()) return;
+    const leaving = state.step;
+    reportProgress(leaving);
+    if (leaving >= LAST_STEP) {
+      openFarewell();
+      return;
+    }
     state.step += 1;
     saveState();
     render();
+    if (leaving === 0 && !state.introSeen) openIntro();
+  });
+
+  $('helpBtn').addEventListener('click', openIntro);
+  $('introPrev').addEventListener('click', () => {
+    if (introPage > 0) {
+      introPage -= 1;
+      renderIntro();
+    }
+  });
+  $('introNext').addEventListener('click', () => {
+    if (introPage < materials.onboarding.pages.length - 1) {
+      introPage += 1;
+      renderIntro();
+    } else {
+      closeIntro();
+    }
+  });
+  $('farewellClose').addEventListener('click', () => {
+    $('farewellOverlay').hidden = true;
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (!$('introOverlay').hidden) closeIntro();
+    if (!$('farewellOverlay').hidden) $('farewellOverlay').hidden = true;
   });
 
   render();

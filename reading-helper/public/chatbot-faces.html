@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>챗봇 표정 확인</title>
+  <link rel="stylesheet" href="theme.css">
+  <style>
+    body { margin: 0; padding: 24px; line-height: 1.5; }
+    h1 { color: var(--main); font-size: 1.3rem; margin: 0 0 4px; }
+    p { color: var(--text-sub); margin: 0 0 18px; }
+    .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+    figure { margin: 0; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px; text-align: center; }
+    .big { height: 150px; width: auto; }
+    .small { display: flex; align-items: flex-end; justify-content: center; gap: 8px; margin-top: 8px; }
+    .small img { height: 48px; width: auto; }
+    .small span { background: var(--ai-bubble); border-radius: var(--radius); padding: 4px 10px; font-size: 0.85rem; }
+    figcaption { font-weight: 600; margin-top: 8px; }
+    figcaption small { display: block; font-weight: 400; color: var(--text-sub); }
+  </style>
+</head>
+<body>
+  <h1>물음이(AI 챗봇) 표정 4가지</h1>
+  <p>말풍선 옆에는 48px 크기로 들어가요. 아래 줄이 실제 크기예요.</p>
+  <div class="row">
+    <figure>
+      <img class="big" src="img/chatbot-basic.svg" alt="기본 표정">
+      <div class="small"><img src="img/chatbot-basic.svg" alt=""><span>안녕</span></div>
+      <figcaption>basic<small>첫 질문, 일반 질문</small></figcaption>
+    </figure>
+    <figure>
+      <img class="big" src="img/chatbot-curious.svg" alt="궁금한 표정">
+      <div class="small"><img src="img/chatbot-curious.svg" alt=""><span>왜?</span></div>
+      <figcaption>curious<small>근거를 되묻는 질문</small></figcaption>
+    </figure>
+    <figure>
+      <img class="big" src="img/chatbot-hint.svg" alt="힌트 표정">
+      <div class="small"><img src="img/chatbot-hint.svg" alt=""><span>힌트!</span></div>
+      <figcaption>hint<small>모르겠다고 해서 힌트를 줄 때</small></figcaption>
+    </figure>
+    <figure>
+      <img class="big" src="img/chatbot-point.svg" alt="가리키는 표정">
+      <div class="small"><img src="img/chatbot-point.svg" alt=""><span>기사 보자</span></div>
+      <figcaption>point<small>딴소리·기분을 기사로 되돌릴 때</small></figcaption>
+    </figure>
+  </div>
+</body>
+</html>
