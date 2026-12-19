@@ -1,4 +1,4 @@
-// 인물별 취재 수첩. 기록은 이 탭(sessionStorage) 안에만 두고 서버나 AI에는 보내지 않는다.
+// 인물별 취재 수첩. 반-번호와 함께 서버 메모리(store)에만 저장하고, AI에는 보내지 않는다.
 const Notes = (() => {
   const $ = (id) => document.getElementById(id);
   const KEY = 'records';
@@ -25,6 +25,31 @@ const Notes = (() => {
     records = JSON.parse(sessionStorage.getItem(KEY)) || {};
   } catch (e) {
     records = {};
+  }
+
+  // 반-번호와 취재 수첩은 서버 메모리에만 보낸다(파일·DB 저장 없음). AI에는 보내지 않는다.
+  const STUDENT_KEY = 'student-id';
+  const studentId = () => sessionStorage.getItem(STUDENT_KEY);
+  function post(url, body) {
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }).catch(() => {});
+  }
+  function startStudent(id) {
+    sessionStorage.setItem(STUDENT_KEY, id);
+    post('/api/student/start', { id }).then(syncAll);
+  }
+  function syncAll() {
+    const id = studentId();
+    if (!id) return;
+    Object.entries(records).forEach(([persona, note]) => post('/api/student/note', { id, persona, note }));
+    post('/api/student/note', {
+      id,
+      overall: sessionStorage.getItem(OVERALL_KEY) || '',
+      view: sessionStorage.getItem(VIEW_KEY) || '',
+    });
   }
 
   let formId = null;
@@ -120,6 +145,7 @@ const Notes = (() => {
       reason: fields[3].value.trim(),
     };
     persist();
+    if (studentId()) post('/api/student/note', { id: studentId(), persona: formId, note: records[formId] });
     mark(formId);
     const done = formDone;
     closeForm();
@@ -224,7 +250,7 @@ const Notes = (() => {
         bookReturn = bookBtn;
         openBook();
       },
-      reduceMotion.matches ? 1200 : 1800
+      window.__finaleMs ?? (reduceMotion.matches ? 1200 : 1800)
     );
   }
 
@@ -247,10 +273,12 @@ const Notes = (() => {
   });
   overall.addEventListener('input', () => {
     sessionStorage.setItem(OVERALL_KEY, overall.value.slice(0, 300));
+    if (studentId()) post('/api/student/note', { id: studentId(), overall: overall.value });
     $('book-count').textContent = `${overall.value.length}/300`;
   });
   view.addEventListener('input', () => {
     sessionStorage.setItem(VIEW_KEY, view.value.slice(0, 150));
+    if (studentId()) post('/api/student/note', { id: studentId(), view: view.value });
     $('view-count').textContent = `${view.value.length}/150`;
   });
   bookBtn.addEventListener('click', openBook);
@@ -279,5 +307,5 @@ const Notes = (() => {
     location.reload();
   });
 
-  return { refreshMarks, setPersonas, has, openForm, openBook, finale };
+  return { refreshMarks, setPersonas, has, openForm, openBook, finale, startStudent, studentId };
 })();

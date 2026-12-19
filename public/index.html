@@ -24,7 +24,7 @@
       </div>
       <p id="sv-sr" class="sr-only" role="status" aria-live="polite"></p>
       <form id="sv-form">
-        <textarea id="sv-input" rows="1" maxlength="500" placeholder="질문을 써 보세요" aria-label="질문"></textarea>
+        <textarea id="sv-input" rows="2" maxlength="500" placeholder="질문을 써 보세요" aria-label="질문"></textarea>
         <button type="submit" id="sv-send">보내기</button>
         <button type="button" id="sv-note-btn" hidden>취재 수첩 쓰기</button>
         <span id="sv-remaining"></span>
@@ -76,6 +76,12 @@
       </div>
       <ol id="board-list"></ol>
       <p id="board-note"></p>
+      <div id="board-id" hidden>
+        <label for="student-id" id="student-id-label"></label>
+        <input type="text" id="student-id" inputmode="numeric" maxlength="5" autocomplete="off" />
+        <span id="student-id-note"></span>
+        <p id="student-id-err" role="alert"></p>
+      </div>
       <button type="button" id="board-btn"></button>
     </section>
   </div>
@@ -163,11 +169,13 @@
     </div>
   </section>
   <div id="finale-msg" role="status" hidden>세 사람을 모두 만났어요!</div>
+  <script src="demo.js"></script>
   <script src="characters.js"></script>
   <script src="notes.js"></script>
   <script src="chat.js"></script>
   <script src="student.js"></script>
   <script src="intro.js"></script>
+  <script src="autoplay.js"></script>
   <script src="main.js"></script>
 </body>
 </html>

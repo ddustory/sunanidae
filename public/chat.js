@@ -114,7 +114,7 @@ const Chat = (() => {
       i += 1;
       textEl.textContent = fullText.slice(0, i);
       if (i >= fullText.length) finishTyping();
-    }, 35);
+    }, window.__typeMs || 35);
   }
 
   function renderHistory() {
@@ -240,12 +240,12 @@ const Chat = (() => {
     showLast(false);
     if (!historyEl.hidden) renderHistory();
     // 학생의 질문이 잠깐 보이도록 답이 빨리 와도 조금 기다린다.
-    const pause = new Promise((r) => setTimeout(r, 900));
+    const pause = new Promise((r) => setTimeout(r, window.__qPauseMs ?? 900));
     try {
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sid, persona: id, question }),
+        body: JSON.stringify({ sid, persona: id, question, student: sessionStorage.getItem('student-id') || undefined }),
       });
       const data = await res.json();
       await pause;

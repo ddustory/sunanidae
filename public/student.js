@@ -90,7 +90,7 @@ const Student = (() => {
       lens.push(d);
       total += d;
     }
-    const seconds = Math.min(cfg.walk.maxSeconds, Math.max(cfg.walk.minSeconds, total / cfg.walk.speed));
+    const seconds = Math.min(cfg.walk.maxSeconds, Math.max(cfg.walk.minSeconds, total / cfg.walk.speed) / (window.__walkMul || 1));
     const ms = seconds * 1000;
     walking = true;
     el.classList.add('walking');

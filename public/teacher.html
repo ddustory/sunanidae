@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>가람군 취재 수업 · 교사용 관리 화면</title>
+  <link rel="stylesheet" href="teacher.css" />
+</head>
+<body>
+  <header class="band">
+    <span class="band-title">가람군 취재 수업 · 교사용 관리 화면</span>
+    <span class="band-class">2학년 2반 | 독서와 작문 4차시</span>
+  </header>
+
+  <form id="gate" class="gate">
+    <h1>교사 인증</h1>
+    <p>교사용 PIN을 입력하십시오.</p>
+    <label class="sr" for="pin">교사 PIN</label>
+    <input type="password" id="pin" inputmode="numeric" autocomplete="off" />
+    <p id="gate-err" role="alert"></p>
+    <button type="submit" class="primary">확인</button>
+  </form>
+
+  <div id="main" hidden>
+    <div class="navrow">
+      <div class="navrow-in">
+        <nav class="tabs" role="tablist">
+          <button type="button" role="tab" data-tab="progress" class="on">진행 현황</button>
+          <button type="button" role="tab" data-tab="summary">반 전체 요약</button>
+          <button type="button" role="tab" data-tab="notes">수첩 보기</button>
+        </nav>
+        <div class="navtools">
+          <span id="msg" role="status"></span>
+          <span id="demo-tag" class="chip" hidden>예시 데이터</span>
+          <button type="button" id="refresh" class="secondary">새로 고침</button>
+          <button type="button" id="wipe-btn" class="secondary danger">전체 삭제</button>
+        </div>
+      </div>
+    </div>
+    <div class="info">AI와 프로그램은 기록을 정리해 보여 줄 뿐 채점하지 않습니다. 평가는 교사가 합니다.</div>
+
+    <main class="page">
+      <section id="tab-progress" class="panel"></section>
+      <section id="tab-summary" class="panel" hidden></section>
+      <section id="tab-notes" class="panel" hidden></section>
+    </main>
+  </div>
+  <script src="teacher.js"></script>
+  <script src="autoplay.js"></script>
+</body>
+</html>

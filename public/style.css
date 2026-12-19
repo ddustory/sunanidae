@@ -133,8 +133,8 @@ body {
 #sv-box {
   position: relative;
   box-sizing: border-box;
-  height: max(44vh, 320px);
-  padding: 48px 28px 24px;
+  height: 252px;
+  padding: 44px 28px 16px;
   display: grid;
   grid-template-columns: 1fr auto;
   column-gap: 24px;
@@ -170,7 +170,7 @@ body {
   margin: 0;
   max-height: 100%;
   overflow-y: auto;
-  font-size: 28px;
+  font-size: 22px;
   line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -1829,4 +1829,179 @@ body[data-phase='end'] #sunset {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
+}
+
+/* 반-번호 입력 */
+#board-id {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0 0 14px;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+#board-id[hidden] {
+  display: none;
+}
+
+#student-id {
+  width: 8em;
+  padding: 6px 12px;
+  border: 1.5px solid #7a5240;
+  border-radius: 10px;
+  background: #fffdf7;
+  color: #4a3228;
+  font: inherit;
+  font-size: 20px;
+}
+
+#student-id:focus {
+  border-color: #4a3228;
+  outline: 0;
+  box-shadow: 0 0 0 1px #4a3228;
+}
+
+#student-id-note {
+  font-size: 16px;
+  font-weight: 400;
+  color: #6b4a3a;
+}
+
+#student-id-err {
+  flex: 0 0 100%;
+  min-height: 1.2em;
+  margin: 0;
+  font-size: 16px;
+  color: #8a2c2c;
+}
+
+/* 신문 펼침 연출(transform·opacity만 사용). 끝 상태(done)가 기본 모양이다. */
+#rig {
+  transform-origin: 50% 100%;
+  transform: scale(1.03);
+}
+#paper {
+  transform-origin: 50% 50%;
+}
+#paper-head,
+#paper-voices {
+  opacity: 0.45;
+}
+#paper::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(50% - 14px);
+  height: 28px;
+  background: linear-gradient(to bottom, transparent, rgba(122, 82, 64, 0.3) 50%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+.paper-cols::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  background: rgba(255, 252, 240, 0.5);
+  opacity: 0;
+  pointer-events: none;
+  animation: none;
+}
+.paper-cols {
+  position: relative;
+}
+
+#paper-wrap[data-stage='rise'] #rig {
+  animation: paper-rise 0.6s ease-out both;
+}
+#paper-wrap[data-stage='unfold'] #rig {
+  animation: paper-straight 0.15s ease-out both;
+}
+#paper-wrap[data-stage='rise'] #paper,
+#paper-wrap[data-stage='unfold'] #paper {
+  animation: paper-fold 0.8s ease-out both;
+}
+#paper-wrap[data-stage='rise'] #paper {
+  animation: none;
+  transform: scaleY(0.5);
+}
+#paper-wrap[data-stage='unfold'] #paper::before {
+  animation: fold-shadow 0.8s ease-out both;
+}
+#paper-wrap[data-stage='rise'] #paper::before {
+  opacity: 1;
+}
+#paper-wrap[data-stage='rise'] #paper-head,
+#paper-wrap[data-stage='unfold'] #paper-head,
+#paper-wrap[data-stage='rise'] #paper-voices,
+#paper-wrap[data-stage='unfold'] #paper-voices {
+  opacity: 1;
+}
+#paper-wrap[data-stage='rise'] .hand,
+#paper-wrap[data-stage='unfold'] .hand {
+  opacity: 0;
+}
+#paper-wrap[data-stage='focus'] #rig {
+  animation: paper-zoom 0.8s ease-in-out both;
+}
+#paper-wrap[data-stage='focus'] #paper-head,
+#paper-wrap[data-stage='focus'] #paper-voices {
+  animation: dim-others 0.8s ease-in-out both;
+}
+#paper-wrap[data-stage='focus'] .paper-cols::after {
+  animation: glow 0.8s ease-in-out both;
+}
+#paper-wrap[data-stage='focus'] .hand {
+  animation: fade-in 0.4s ease-out both;
+}
+#paper-wrap[data-stage='unfold'] #rig,
+#paper-wrap[data-stage='rise'] #rig {
+  transform-origin: 50% 100%;
+}
+
+@keyframes paper-rise {
+  from { transform: translateY(105vh) rotate(7deg); }
+  to { transform: translateY(0) rotate(7deg); }
+}
+@keyframes paper-straight {
+  from { transform: rotate(7deg); }
+  to { transform: rotate(0); }
+}
+@keyframes paper-fold {
+  from { transform: scaleY(0.5); }
+  to { transform: scaleY(1); }
+}
+@keyframes fold-shadow {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes paper-zoom {
+  from { transform: scale(1); }
+  to { transform: scale(1.03); }
+}
+@keyframes dim-others {
+  from { opacity: 1; }
+  to { opacity: 0.45; }
+}
+@keyframes glow {
+  from { opacity: 0; }
+  50% { opacity: 0.6; }
+  to { opacity: 0; }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.demo-tag {
+  position: fixed;
+  right: 10px;
+  bottom: 6px;
+  z-index: 50;
+  font-size: 12px;
+  color: #8a8a8a;
+  pointer-events: none;
 }

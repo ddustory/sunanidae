@@ -50,6 +50,7 @@ const Intro = (() => {
     );
     $('board-note').textContent = pg.note || '';
     $('board-note').hidden = !pg.note;
+    $('board-id').hidden = !(firstBoard && i === 1);
     boardBtn.textContent = i === 0 ? text.board.next : firstBoard ? text.board.start : text.board.close;
   }
 
@@ -64,6 +65,21 @@ const Intro = (() => {
     boardBtn.focus();
   }
 
+  const ID_PATTERN = /^\d{1,2}-\d{1,2}$/;
+
+  // 반-번호가 숫자-숫자 형식이어야 탐방이 시작된다. 이름 칸은 없다.
+  function tryStart() {
+    const value = $('student-id').value.trim();
+    if (!ID_PATTERN.test(value)) {
+      $('student-id-err').textContent = text.board.id.error;
+      $('student-id').focus();
+      return;
+    }
+    $('student-id-err').textContent = '';
+    Notes.startStudent(value);
+    startTour();
+  }
+
   function startTour() {
     boardLayer.hidden = true;
     paperWrap.hidden = true;
@@ -75,11 +91,43 @@ const Intro = (() => {
 
   function closeBoard() {
     if (firstBoard) {
-      startTour();
+      setPage(1);
+      tryStart();
     } else {
       boardLayer.hidden = true;
       guideBtn.focus();
     }
+  }
+
+  // 신문 펼침 연출: rise(0.6초) → unfold(0.8초) → focus(0.8초) → done. 클릭·키 입력이나 동작 줄이기면 바로 done.
+  let stageTimers = [];
+  function setStage(s) {
+    paperWrap.dataset.stage = s;
+  }
+  function finishStage() {
+    stageTimers.forEach(clearTimeout);
+    stageTimers = [];
+    setStage('done');
+    document.removeEventListener('click', skipStage, true);
+    document.removeEventListener('keydown', skipStage, true);
+  }
+  function skipStage(e) {
+    if (e.type === 'click') {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    finishStage();
+  }
+  function playPaper() {
+    if (reduceMotion.matches) return setStage('done');
+    setStage('rise');
+    stageTimers = [
+      setTimeout(() => setStage('unfold'), 600),
+      setTimeout(() => setStage('focus'), 1400),
+      setTimeout(finishStage, 2200),
+    ];
+    document.addEventListener('click', skipStage, true);
+    document.addEventListener('keydown', skipStage, true);
   }
 
   function lowerPaper() {
@@ -97,7 +145,14 @@ const Intro = (() => {
   }
 
   function skip() {
-    startTour();
+    if (Notes.studentId()) return startTour();
+    // 반-번호가 아직 없으면 안내소에서 입력하게 한다.
+    paperWrap.hidden = true;
+    skipBtn.hidden = true;
+    setPhase('board');
+    showBoard(true);
+    setPage(1);
+    $('student-id').focus();
   }
 
   function init(data) {
@@ -146,6 +201,11 @@ const Intro = (() => {
         })
       );
     }
+    const idt = data.board.id;
+    $('student-id-label').textContent = idt.label;
+    $('student-id').placeholder = idt.placeholder;
+    $('student-id-note').textContent = idt.note;
+    $('student-id').value = Notes.studentId() || '';
     skipBtn.textContent = data.skip;
     guideBtn.textContent = data.board.reopen;
     roughEdge();
@@ -162,10 +222,16 @@ const Intro = (() => {
 
     paperWrap.hidden = false;
     skipBtn.hidden = false;
+    // 자동 시연은 안내를 누른 뒤에 연출을 시작한다.
+    if (window.__autoplayHold) paperWrap.style.visibility = 'hidden';
+    else playPaper();
     $('paper-btn').focus();
 
     $('paper-btn').addEventListener('click', lowerPaper);
     boardBtn.addEventListener('click', () => (page === 0 ? setPage(1) : closeBoard()));
+    $('student-id').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') tryStart();
+    });
     skipBtn.addEventListener('click', skip);
     guideBtn.addEventListener('click', () => {
       boardOpener = guideBtn;
@@ -176,5 +242,10 @@ const Intro = (() => {
     });
   }
 
-  return { init };
+  function play() {
+    paperWrap.style.visibility = '';
+    playPaper();
+  }
+
+  return { init, play };
 })();

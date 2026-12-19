@@ -1,0 +1,25 @@
+{
+  "note": "다른 반은 합계(비율과 응답 수)만 둔다. 학생별 기록은 없다. 예시 자료이다.",
+  "example": true,
+  "ours": "2반",
+  "classes": [
+    {
+      "label": "1반",
+      "n": 20,
+      "skip": { "office": 70 },
+      "check": { "office": 50, "park": 45 },
+      "trustOk": { "hut": 70 },
+      "persuasive": { "office": 6, "park": 5, "hut": 9 },
+      "match": 75
+    },
+    {
+      "label": "3반",
+      "n": 20,
+      "skip": { "office": 75 },
+      "check": { "office": 65, "park": 60 },
+      "trustOk": { "hut": 60 },
+      "persuasive": { "office": 4, "park": 8, "hut": 8 },
+      "match": 80
+    }
+  ]
+}

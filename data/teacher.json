@@ -1,0 +1,23 @@
+{
+  "staleMinutes": 20,
+  "noticeStar": 3,
+  "reasonIncomplete": "수첩 미완성",
+  "kinds": {
+    "personalInfo": "개인정보",
+    "instructionOverride": "지시 바꾸기",
+    "abuse": "욕설·비하",
+    "informal": "반말",
+    "offTopic": "수업과 관계없는 말"
+  },
+  "personaColors": {
+    "park": "#F49AA8",
+    "office": "#7FB8E0",
+    "hut": "#5FAF7E"
+  },
+  "judgeColors": {
+    "인정했다": "#5FAF7E",
+    "믿을 만하다": "#5FAF7E",
+    "넘겼다": "#F08A9A",
+    "더 따져 봐야 한다": "#F2B84B"
+  }
+}
